@@ -1,11 +1,13 @@
 /* eslint-disable*/
 import React, {useLayoutEffect, useRef} from 'react'
 import styles from './index.module.scss'
+import burstUrl from '../../头图/assets/爆炸 1.png'
 import subject1 from '../../头图/主体替换/主体替换-方案1.png'
 import subject2 from '../../头图/主体替换/主体替换-方案2.png'
 import subject3 from '../../头图/主体替换/主体替换-方案3.png'
 import subject4 from '../../头图/主体替换/主体替换-方案4.png'
 import LayeredMainVisual from '../分层主视觉'
+import CustomSubject, { CUSTOM_SUBJECT_IMAGES, isCustomSubject } from '../主体素材'
 
 export type IGeneratedComponent = {
   showSubtitle?: boolean
@@ -14,6 +16,7 @@ export type IGeneratedComponent = {
   headlineHighlightText?: string
   mainVisualImage?: string
   background?: string
+  burstColor?: string
   textColor?: string
   headlineHighlightColor?: string
   buttonGradientStart?: string
@@ -29,9 +32,12 @@ const subjectImages: Record<string, string> = {
 }
 
 const subjectStyles: Record<string, React.CSSProperties> = {
-  'subject-2': {transform: 'translateY(-14px)'},
-  'subject-3': {transform: 'translateY(-14px)'},
+  'subject-2': {transform: 'translateY(-6px) scale(1.06)'},
+  'subject-3': {transform: 'translateY(-6px) scale(1.06)'},
   'subject-4': {transform: 'translateY(-14px) scale(1.08)'},
+  'custom-1': {transform: 'translateY(20px) scale(1.08)'},
+  'custom-2': {transform: 'scale(1.12)'},
+  'custom-3': {transform: 'scale(1.08)'},
 }
 
 function useFitText(
@@ -86,6 +92,7 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
     headlineHighlightText = '千元流量',
     mainVisualImage = 'subject-1',
     background = 'linear-gradient(90deg, #D39AFF 0%, #F7EBFF 81.44%)',
+    burstColor = '#FF62B8',
     textColor = '#240939',
     headlineHighlightColor = '#8D16E8',
     buttonGradientStart = '#FF180E',
@@ -96,9 +103,10 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   const headlineRef = useFitText(headlineText, 55, 28, false)
   const buttonRef = useFitText(buttonText, 34, 18)
   const headlineParts = getHeadlineParts(headlineText, headlineHighlightText)
-  const subjectImage = subjectImages[mainVisualImage] || subject1
+  const subjectImage = { ...subjectImages, ...CUSTOM_SUBJECT_IMAGES }[mainVisualImage] || subject1
   const themeStyle = {
     '--top-banner-background': background,
+    '--top-banner-burst-color': burstColor,
     '--top-banner-text-color': textColor,
     '--top-banner-highlight-color': headlineHighlightColor,
     '--top-banner-button-start': buttonGradientStart,
@@ -108,6 +116,14 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   return (
     <div className={styles.page}>
       <div className={styles.container} style={themeStyle}>
+        <div
+          className={styles.gridBurst}
+          aria-hidden="true"
+          style={{
+            WebkitMaskImage: `url(${burstUrl})`,
+            maskImage: `url(${burstUrl})`,
+          }}
+        />
         <div className={styles.content}>
           {showSubtitle ? (
             <div
@@ -149,11 +165,13 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
             style={{transform: 'translateY(19px) scale(0.98)'}}
             animated={false}
           />
+        ) : isCustomSubject(mainVisualImage) ? (
+            <CustomSubject name={mainVisualImage} className={styles.mainVisual} style={subjectStyles[mainVisualImage]} animated={false} />
         ) : (
           <img
             src={subjectImage}
             className={styles.mainVisual}
-            style={subjectStyles[mainVisualImage]}
+            style={{ objectFit: 'contain', ...subjectStyles[mainVisualImage] }}
           />
         )}
       </div>

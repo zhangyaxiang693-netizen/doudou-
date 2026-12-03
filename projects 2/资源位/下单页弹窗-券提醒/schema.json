@@ -1,0 +1,125 @@
+{
+  "id": "下单页弹窗-券提醒",
+  "name": "下单页弹窗-券提醒",
+  "title": "下单页弹窗-券提醒",
+  "type": "atom",
+  "category": "资源位",
+  "description": "下单页弹窗（券待使用提醒）：主视觉可替换，两行主标题与按钮文案可编辑，配色随活动色系自适应。",
+  "reactComponent": "下单页弹窗-券提醒",
+  "dimensions": {
+    "width": 560,
+    "height": 740
+  },
+  "blueprint": {
+    "autoExposeProps": false,
+    "excludeFromPrd": true,
+    "matchKeywords": [
+      "下单页弹窗",
+      "券提醒",
+      "流量券",
+      "待使用",
+      "资源位"
+    ],
+    "textProps": [
+      "headlineText",
+      "headlineHighlightText",
+      "buttonText"
+    ]
+  },
+  "props": [
+    {
+      "key": "headlineText",
+      "name": "headlineText",
+      "label": "主标题文案",
+      "type": "string",
+      "default": "你有流量券 待使用",
+      "description": "最多两行；超过 6 个字自动折行，也可用换行符手动分两行，超长时自动缩字号。"
+    },
+    {
+      "key": "headlineHighlightText",
+      "name": "headlineHighlightText",
+      "label": "标题高亮内容",
+      "type": "string",
+      "default": "流量券",
+      "description": "标题中需要强调的片段，用主题强调色显示。"
+    },
+    {
+      "key": "buttonText",
+      "name": "buttonText",
+      "label": "按钮文案",
+      "type": "string",
+      "default": "立即使用",
+      "description": "白色胶囊按钮上的文案，超长自动缩小。"
+    },
+    {
+      "key": "mainVisualImage",
+      "name": "mainVisualImage",
+      "label": "主体替换",
+      "type": "select",
+      "default": "original",
+      "options": [
+        {
+          "label": "原始IP",
+          "value": "original"
+        },
+        {
+          "label": "金币好券",
+          "value": "custom-1"
+        },
+        {
+          "label": "蓝色礼盒",
+          "value": "custom-2"
+        },
+        {
+          "label": "黄色券包",
+          "value": "custom-3"
+        },
+        {
+          "label": "抽奖转盘",
+          "value": "custom-4"
+        }
+      ],
+      "description": "默认使用原稿主视觉；也可切换为其他主体方案。"
+    },
+    {
+      "key": "textColor",
+      "name": "textColor",
+      "label": "标题文字颜色",
+      "type": "color",
+      "default": "#2D2D2D",
+      "description": "标题主色，随色系自动更新。"
+    },
+    {
+      "key": "accentColor",
+      "name": "accentColor",
+      "label": "强调色",
+      "type": "color",
+      "default": "#FF134E",
+      "description": "标题高亮、按钮文字颜色，随色系自动更新。"
+    },
+    {
+      "key": "cardTint",
+      "name": "cardTint",
+      "label": "卡片渐变色",
+      "type": "color",
+      "default": "#FFD9E4",
+      "description": "白色卡片底部渐变收尾色，随色系自动更新。"
+    },
+    {
+      "key": "barGradientStart",
+      "name": "barGradientStart",
+      "label": "底条渐变起始色",
+      "type": "color",
+      "default": "#FF1473",
+      "description": "底部条渐变起始色，随色系自动更新。"
+    },
+    {
+      "key": "barGradientEnd",
+      "name": "barGradientEnd",
+      "label": "底条渐变结束色",
+      "type": "color",
+      "default": "#FF229F",
+      "description": "底部条渐变结束色，随色系自动更新。"
+    }
+  ]
+}

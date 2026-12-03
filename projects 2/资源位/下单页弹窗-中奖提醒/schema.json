@@ -1,0 +1,121 @@
+{
+  "id": "下单页弹窗-中奖提醒",
+  "name": "下单页弹窗-中奖提醒",
+  "title": "下单页弹窗-中奖提醒",
+  "type": "atom",
+  "category": "资源位",
+  "description": "下单页弹窗（抽奖中奖提醒）：主视觉可替换，两行主标题与按钮文案可编辑。",
+  "reactComponent": "下单页弹窗-中奖提醒",
+  "dimensions": {
+    "width": 560,
+    "height": 740
+  },
+  "blueprint": {
+    "autoExposeProps": false,
+    "excludeFromPrd": true,
+    "matchKeywords": [
+      "下单页弹窗",
+      "中奖",
+      "抽奖机会",
+      "恭喜获得",
+      "资源位"
+    ],
+    "textProps": [
+      "headlineText",
+      "headlineHighlightText",
+      "buttonText"
+    ]
+  },
+  "props": [
+    {
+      "key": "headlineText",
+      "name": "headlineText",
+      "label": "主标题文案",
+      "type": "string",
+      "default": "恭喜获得 抽奖机会",
+      "description": "最多两行；超过 6 个字自动折行，也可用换行符手动分两行。"
+    },
+    {
+      "key": "headlineHighlightText",
+      "name": "headlineHighlightText",
+      "label": "标题高亮内容",
+      "type": "string",
+      "default": "抽奖机会",
+      "description": "标题中需要强调的片段，用主题强调色显示。"
+    },
+    {
+      "key": "buttonText",
+      "name": "buttonText",
+      "label": "按钮文案",
+      "type": "string",
+      "default": "立即抽奖",
+      "description": "胶囊按钮文案，超长自动缩小。"
+    },
+    {
+      "key": "mainVisualImage",
+      "name": "mainVisualImage",
+      "label": "主体替换",
+      "type": "select",
+      "default": "original",
+      "options": [
+        {
+          "label": "原始IP",
+          "value": "original"
+        },
+        {
+          "label": "DOU仔·靠礼盒",
+          "value": "subject-1"
+        },
+        {
+          "label": "DOU仔·举加油棒",
+          "value": "subject-2"
+        },
+        {
+          "label": "DOU仔·喊喇叭",
+          "value": "subject-3"
+        },
+        {
+          "label": "DOU仔·扛礼盒",
+          "value": "subject-4"
+        },
+        {
+          "label": "DOU仔·坐券拎篮",
+          "value": "subject-5"
+        },
+        {
+          "label": "金币好券",
+          "value": "custom-1"
+        },
+        {
+          "label": "蓝色礼盒",
+          "value": "custom-2"
+        },
+        {
+          "label": "黄色券包",
+          "value": "custom-3"
+        },
+        {
+          "label": "抽奖转盘",
+          "value": "custom-4"
+        }
+      ],
+      "description": "默认使用原稿主视觉；也可切换为其他主体方案。"
+    },
+    {
+      "key": "textColor",
+      "name": "textColor",
+      "label": "标题文字颜色",
+      "type": "color",
+      "default": "#2D2D2D",
+      "description": "标题主色，随色系自动更新。"
+    },
+    {
+      "key": "accentColor",
+      "name": "accentColor",
+      "label": "强调色",
+      "type": "color",
+      "default": "#FF134E",
+      "description": "标题高亮颜色，随色系自动更新。"
+    }
+  ]
+}

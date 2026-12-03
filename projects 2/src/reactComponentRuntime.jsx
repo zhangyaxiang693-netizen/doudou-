@@ -62,7 +62,12 @@ import ResourcePopup2 from "../资源位/资源弹窗2";
 import ProfileCenterBanner from "../资源位/个人中心banner";
 import TopBanner from "../资源位/顶部banner";
 import CheckoutPopup from "../资源位/下单页弹窗";
+import CheckoutPopupCoupon from "../资源位/下单页弹窗-券提醒";
+import CheckoutPopupReward from "../资源位/下单页弹窗-活动奖励";
+import RetentionPopupExpiring from "../资源位/挽留页弹窗-即将过期";
 import Pendant from "../资源位/挂件";
+import ConsumptionReturnCard from "../资源位/消耗返卡片";
+import ConsumptionReturnCardTwoTier from "../资源位/消耗返卡片-2档";
 import TrafficCouponPrize from "../奖品-流量券";
 import AiTrafficCouponPrize from "../奖品-ai流量券";
 import RandomPrizeAddress from "../随机奖品填写地址";
@@ -218,7 +223,12 @@ const componentMap = {
   "个人中心banner": ProfileCenterBanner,
   "顶部banner": TopBanner,
   "下单页弹窗": CheckoutPopup,
+  "下单页弹窗-券提醒": CheckoutPopupCoupon,
+  "下单页弹窗-活动奖励": CheckoutPopupReward,
+  "挽留页弹窗-即将过期": RetentionPopupExpiring,
   "挂件": Pendant,
+  "消耗返卡片": ConsumptionReturnCard,
+  "消耗返卡片-2档": ConsumptionReturnCardTwoTier,
   "奖品-流量券": TrafficCouponPrize,
   "奖品-ai流量券": AiTrafficCouponPrize,
   "随机奖品填写地址": RandomPrizeAddress,

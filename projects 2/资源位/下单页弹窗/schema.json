@@ -83,23 +83,23 @@
       "description": "主视觉图片，复用头图的主体替换素材。",
       "options": [
         {
-          "label": "主体替换-方案1",
+          "label": "DOU仔·靠礼盒",
           "value": "subject-1"
         },
         {
-          "label": "主体替换-方案2",
+          "label": "DOU仔·举加油棒",
           "value": "subject-2"
         },
         {
-          "label": "主体替换-方案3",
+          "label": "DOU仔·喊喇叭",
           "value": "subject-3"
         },
         {
-          "label": "主体替换-方案4",
+          "label": "DOU仔·扛礼盒",
           "value": "subject-4"
         },
         {
-          "label": "主体替换-方案5",
+          "label": "DOU仔·坐券拎篮",
           "value": "subject-5"
         }
       ]

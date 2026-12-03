@@ -28,6 +28,31 @@
   },
   "props": [
     {
+      "key": "mainVisualImage",
+      "name": "mainVisualImage",
+      "label": "主体替换",
+      "type": "select",
+      "default": "custom-1",
+      "options": [
+        {
+          "label": "金币好券",
+          "value": "custom-1"
+        },
+        {
+          "label": "蓝色礼盒",
+          "value": "custom-2"
+        },
+        {
+          "label": "黄色券包",
+          "value": "custom-3"
+        },
+        {
+          "label": "抽奖转盘",
+          "value": "custom-4"
+        }
+      ]
+    },
+    {
       "key": "showCampaignTag",
       "name": "showCampaignTag",
       "label": "显示活动标签",

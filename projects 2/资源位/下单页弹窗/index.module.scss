@@ -138,15 +138,40 @@
   width: 534px;
   height: 400px;
 }
-.image4 {
-  width: 377px;
-  height: 298.09px;
+.image4Pulse {
   position: absolute;
   z-index: 2;
   top: 109.62px;
   left: 93px;
+  width: 377px;
+  height: 298.09px;
+  transform-origin: center;
+  animation: subjectPulse 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+.image4 {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   transform-origin: center;
+}
+
+@keyframes subjectPulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image4Pulse {
+    animation: none;
+  }
 }
 .actionButton {
   width: 350px;

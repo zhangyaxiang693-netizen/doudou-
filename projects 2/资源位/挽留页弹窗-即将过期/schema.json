@@ -1,0 +1,121 @@
+{
+  "id": "挽留页弹窗-即将过期",
+  "name": "挽留页弹窗-即将过期",
+  "title": "挽留页弹窗-即将过期",
+  "type": "atom",
+  "category": "资源位",
+  "description": "挽留页弹窗（抽奖机会即将过期提醒）：主视觉可替换，两行主标题 + 副标题 + 按钮文案可编辑，配色随活动色系自适应。",
+  "reactComponent": "挽留页弹窗-即将过期",
+  "dimensions": {
+    "width": 560,
+    "height": 708
+  },
+  "blueprint": {
+    "autoExposeProps": false,
+    "excludeFromPrd": true,
+    "matchKeywords": [
+      "挽留页弹窗",
+      "抽奖机会",
+      "即将过期",
+      "抽奖",
+      "资源位"
+    ],
+    "textProps": [
+      "headlineText",
+      "headlineHighlightText",
+      "buttonText"
+    ]
+  },
+  "props": [
+    {
+      "key": "headlineText",
+      "name": "headlineText",
+      "label": "主标题文案",
+      "type": "string",
+      "default": "抽奖机会 即将过期",
+      "description": "最多两行；超过 6 个字自动折行，也可用换行符手动分两行，超长时自动缩字号。"
+    },
+    {
+      "key": "headlineHighlightText",
+      "name": "headlineHighlightText",
+      "label": "标题高亮内容",
+      "type": "string",
+      "default": "即将过期",
+      "description": "标题中需要强调的片段，用主题强调色显示。"
+    },
+    {
+      "key": "buttonText",
+      "name": "buttonText",
+      "label": "按钮文案",
+      "type": "string",
+      "default": "立即抽奖",
+      "description": "渐变胶囊按钮上的文案，超长自动缩小。"
+    },
+    {
+      "key": "mainVisualImage",
+      "name": "mainVisualImage",
+      "label": "主体替换",
+      "type": "select",
+      "default": "custom-1",
+      "options": [
+        {
+          "label": "金币好券",
+          "value": "custom-1"
+        },
+        {
+          "label": "蓝色礼盒",
+          "value": "custom-2"
+        },
+        {
+          "label": "黄色券包",
+          "value": "custom-3"
+        },
+        {
+          "label": "抽奖转盘",
+          "value": "custom-4"
+        }
+      ],
+      "description": "默认使用原稿主视觉；也可切换为其他主体方案。"
+    },
+    {
+      "key": "textColor",
+      "name": "textColor",
+      "label": "标题文字颜色",
+      "type": "color",
+      "default": "#2D2D2D",
+      "description": "标题主色，随色系自动更新。"
+    },
+    {
+      "key": "accentColor",
+      "name": "accentColor",
+      "label": "强调色",
+      "type": "color",
+      "default": "#FF134E",
+      "description": "标题高亮颜色，随色系自动更新。"
+    },
+    {
+      "key": "cardTint",
+      "name": "cardTint",
+      "label": "卡片顶部渐变色",
+      "type": "color",
+      "default": "#FFD9E4",
+      "description": "卡片顶部渐变起始色，随色系自动更新。"
+    },
+    {
+      "key": "buttonGradientStart",
+      "name": "buttonGradientStart",
+      "label": "按钮渐变起始色",
+      "type": "color",
+      "default": "#FF1473",
+      "description": "按钮渐变起始色，随色系自动更新。"
+    },
+    {
+      "key": "buttonGradientEnd",
+      "name": "buttonGradientEnd",
+      "label": "按钮渐变结束色",
+      "type": "color",
+      "default": "#FF229F",
+      "description": "按钮渐变结束色，随色系自动更新。"
+    }
+  ]
+}

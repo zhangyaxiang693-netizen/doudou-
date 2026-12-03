@@ -228,6 +228,51 @@
   transform-origin: center;
 }
 
+.subjectVisual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 自定义主体素材：放大并水平居中，按原图比例 contain，不拉伸 */
+.customSubject {
+  position: absolute;
+  z-index: 1;
+  top: -16px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 324px;
+  height: 349px;
+  object-fit: contain;
+  object-position: center;
+  transform-origin: center;
+  animation: subjectPulse 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* 礼盒/券包/转盘整体上移，避免压到标题 */
+.customSubjectRaised {
+  top: -38px;
+}
+
+@keyframes subjectPulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customSubject {
+    animation: none;
+  }
+}
+
 .mainVisualCanvas {
   width: 100%;
   height: 100%;

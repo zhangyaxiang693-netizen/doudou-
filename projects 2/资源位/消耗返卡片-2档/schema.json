@@ -1,0 +1,136 @@
+{
+  "id": "消耗返卡片-2档",
+  "name": "消耗返卡片-2档",
+  "title": "消耗返卡片-2档",
+  "type": "atom",
+  "category": "资源位",
+  "description": "资源位消耗返卡片（两档简化版），展示权益标签、主标题、两档红包券金额、消耗门槛进度、说明文案与报名按钮。",
+  "reactComponent": "消耗返卡片-2档",
+  "dimensions": {
+    "width": 720,
+    "height": 401
+  },
+  "states": [
+    {
+      "id": "signup",
+      "name": "立即报名",
+      "schemaId": "消耗返卡片-2档",
+      "props": {
+        "buttonText": "立即报名"
+      }
+    },
+    {
+      "id": "lottery",
+      "name": "查看详情",
+      "schemaId": "消耗返卡片-2档",
+      "props": {
+        "buttonText": "查看详情",
+        "hideProgress": true
+      }
+    }
+  ],
+  "blueprint": {
+    "autoExposeProps": false,
+    "excludeFromPrd": true,
+    "matchKeywords": [
+      "消耗返卡片-2档",
+      "消耗返卡片",
+      "消耗返",
+      "满赠券",
+      "现金消耗",
+      "流量券",
+      "资源位"
+    ],
+    "textProps": [
+      "pillText",
+      "headlineText",
+      "firstAmountText",
+      "secondAmountText",
+      "footerText",
+      "buttonText",
+      "firstConsumeAmountText",
+      "secondConsumeAmountText"
+    ]
+  },
+  "props": [
+    {
+      "key": "pillText",
+      "name": "pillText",
+      "label": "权益标签文案",
+      "type": "string",
+      "default": "DOU+限时福利",
+      "description": "左上角渐变标签文案，单行，超出时自动缩小。"
+    },
+    {
+      "key": "headlineText",
+      "name": "headlineText",
+      "label": "主标题文案",
+      "type": "string",
+      "default": "消耗达标赢流量券",
+      "description": "标签右侧主标题文案，单行，超出时自动缩小。"
+    },
+    {
+      "key": "firstAmountText",
+      "name": "firstAmountText",
+      "label": "第1档 · 红包金额",
+      "type": "string",
+      "default": "20",
+      "description": "第一个红包上的券金额数字。"
+    },
+    {
+      "key": "firstConsumeAmountText",
+      "name": "firstConsumeAmountText",
+      "label": "第1档 · 消耗门槛",
+      "type": "string",
+      "default": "",
+      "description": "第1档的现金消耗门槛，展示在红包下方的「现金消耗 __ 元」里。"
+    },
+    {
+      "key": "secondAmountText",
+      "name": "secondAmountText",
+      "label": "第2档 · 红包金额",
+      "type": "string",
+      "default": "20",
+      "description": "第二个红包上的券金额数字。"
+    },
+    {
+      "key": "secondConsumeAmountText",
+      "name": "secondConsumeAmountText",
+      "label": "第2档 · 消耗门槛",
+      "type": "string",
+      "default": "",
+      "description": "第2档的现金消耗门槛，展示在红包下方的「现金消耗 __ 元」里。"
+    },
+    {
+      "key": "footerText",
+      "name": "footerText",
+      "label": "说明文案",
+      "type": "string",
+      "default": "达成累计现金消耗门槛，流量券将自动下发",
+      "description": "底部说明文案，单行，超出时自动缩小。"
+    },
+    {
+      "key": "buttonText",
+      "name": "buttonText",
+      "label": "按钮文案",
+      "type": "string",
+      "default": "立即报名",
+      "description": "右下角报名按钮文案。"
+    },
+    {
+      "key": "amountTextColor",
+      "name": "amountTextColor",
+      "label": "红包金额颜色",
+      "type": "color",
+      "default": "rgba(255, 84, 87, 1)"
+    },
+    {
+      "key": "hideProgress",
+      "name": "hideProgress",
+      "label": "隐藏进度条",
+      "type": "boolean",
+      "default": false,
+      "description": "开启后不渲染进度条，用于「查看详情」状态。"
+    }
+  ]
+}

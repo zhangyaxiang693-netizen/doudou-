@@ -12606,6 +12606,7 @@ button:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .prd-module-jump-canvas-btn {
@@ -17849,6 +17850,54 @@ button:hover {
   color: #d92d20;
 }
 
+.resource-state-previews {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.resource-state-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resource-state-preview figcaption {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a5b6c;
+}
+
+.resource-state-previews .resource-module-preview {
+  margin: 0;
+}
+
+.prd-resource-shared-matrix .prd-variable-matrix-row > span {
+  color: #6b5563;
+}
+
+.resource-feishu-import {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid #f4dbe4;
+  border-radius: 12px;
+  background: #fffafb;
+}
+
+.resource-feishu-import .prd-text-import-head {
+  margin-bottom: 8px;
+}
+
+.resource-feishu-import .prd-feishu-import-row {
+  margin: 0;
+}
+
+.resource-feishu-import .prd-feishu-import-note {
+  margin-top: 6px;
+}
+
 .prd-text-import-actions span.error {
   color: #d92d20;
 }
@@ -19489,4 +19538,37 @@ textarea.is-title-width-limited,
   .collab-admin-history button {
     justify-self: start;
   }
+}
+
+.resource-style-select {
+  margin-left: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #e4e4ee;
+  border-radius: 6px;
+  background: #fff;
+  color: #2d2d2d;
+  font-size: 12px;
+}
+.prd-variable-module-title-row:has(.resource-style-select) {
+  justify-content: flex-start;
+}
+
+.prd-variable-module-title-row > strong {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.resource-style-select {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.resource-slot-size {
+  flex: 0 0 auto;
+  color: #98a2b3;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }

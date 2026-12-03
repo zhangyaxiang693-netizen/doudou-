@@ -2,11 +2,12 @@
 import React, {useLayoutEffect, useRef} from 'react'
 import styles from './index.module.scss'
 import image6 from './assets/image_6.png'
-import detailCoin from '../../主视觉拆分/详情页弹窗/金币.png'
-import detailSpark from '../../主视觉拆分/详情页弹窗/火花.png'
-import detailRibbon from '../../主视觉拆分/详情页弹窗/Group 2147242116.png'
+import { CUSTOM_SUBJECT_IMAGES } from '../主体素材'
+
+const CUSTOM_SUBJECTS = ['custom-1', 'custom-2', 'custom-3', 'custom-4']
 
 export type IGeneratedComponent = {
+  mainVisualImage?: string
   campaignText?: string
   showCampaignTag?: boolean
   headlineText?: string
@@ -129,6 +130,7 @@ function getHeadlineLineParts(lines: string[], highlightText: string) {
 
 export default function GeneratedComponent(props: IGeneratedComponent) {
   const {
+    mainVisualImage = 'custom-1',
     campaignText = 'DOU+双节狂欢投',
     showCampaignTag = true,
     headlineHighlightText = '流量好礼',
@@ -142,6 +144,7 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   const headlineText =
     props.headlineText ??
     [props.taskText || '完成任务', props.rewardText || '抽流量好礼'].join('\n')
+  const effectiveSubject = CUSTOM_SUBJECTS.includes(mainVisualImage) ? mainVisualImage : 'custom-1'
   const campaignRef = useFitText(campaignText, 30, 12, false)
   const headlineRef = useFitHeadlineLines(headlineText)
   const buttonTextRef = useFitText(buttonText, 40, 20, false)
@@ -221,11 +224,15 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
         </div>
       </div>
       <div className={styles.mainVisual}>
-        <div className={styles.mainVisualCanvas}>
-          <img src={detailRibbon} className={styles.detailRibbon} draggable={false} />
-          <img src={detailCoin} className={styles.detailCoin} draggable={false} />
-          <img src={detailSpark} className={styles.detailSpark} draggable={false} />
-        </div>
+        <img
+          src={CUSTOM_SUBJECT_IMAGES[effectiveSubject]}
+          className={[
+            styles.customSubject,
+            effectiveSubject === 'custom-1' ? '' : styles.customSubjectRaised,
+          ].filter(Boolean).join(' ')}
+          alt=""
+          draggable={false}
+        />
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
 import { runServerExport, openServerExports, refreshServerExports } from "./server-export-client.js";
 import { assignExportNames, makeExportArchiveName } from "./export-names.js";
-import { getSelectedExportEntries } from "./export-selection.js";
+import { getSelectedExportEntries, isAnimatedResourceExportEntry as supportsResourceGif } from "./export-selection.js";
 import {
   applyProjectSnapshot,
   createProjectSnapshot,
@@ -47,6 +47,10 @@ import {
   getFittingDailyHeaderInsertion,
   isDailyHeaderDateOverflow,
 } from "./daily-header-title-layout.js";
+import {
+  buildConsumptionReturnRowsFromSheets,
+  getConsumptionReturnFeishuValues,
+} from "./resource-feishu-import.js";
 import { TASK_TAG_OPTIONS, normalizeTaskTag } from "./task-tags.js";
 import {
   getTrafficCouponAmountFromText,
@@ -4131,21 +4135,100 @@ const RESOURCE_THEME_FIELD = {
   ],
 };
 
+function getResourceSlotStyleList(slot) {
+  if (Array.isArray(slot?.styles) && slot.styles.length) return slot.styles;
+  return [
+    {
+      id: "default",
+      name: "默认样式",
+      schemaId: slot?.schemaId,
+      fields: slot?.fields || [],
+    },
+  ];
+}
+
+function getResourceModuleStyleId(slot) {
+  const styles = getResourceSlotStyleList(slot);
+  let requested = "";
+  try {
+    requested = getResourceDraft()?.modules?.[slot.id]?.styleId || "";
+  } catch {
+    requested = "";
+  }
+  if (styles.some((style) => style.id === requested)) return requested;
+  if (styles.some((style) => style.id === slot.defaultStyleId)) {
+    return slot.defaultStyleId;
+  }
+  return styles[0].id;
+}
+
+function getResourceActiveStyle(slot) {
+  const styles = getResourceSlotStyleList(slot);
+  const styleId = getResourceModuleStyleId(slot);
+  return styles.find((style) => style.id === styleId) || styles[0];
+}
+
+function getResourceStyleValues(slot, version) {
+  if (!slot?.styles?.length || !version) return version?.values || {};
+  const styleId = getResourceModuleStyleId(slot);
+  version.styleValues ||= {};
+  const fields = getResourceActiveStyle(slot)?.fields || slot.fields || [];
+  if (!version.styleValues[styleId]) {
+    version.styleValues[styleId] = Object.fromEntries(
+      fields.map((field) => [field.key, field.default]),
+    );
+  }
+  const values = version.styleValues[styleId];
+  fields.forEach((field) => {
+    if (!Array.isArray(field?.options) || !field.options.length) return;
+    const current = values[field.key];
+    if (current === undefined || current === null) return;
+    if (field.options.some((option) => option.value === current)) return;
+    values[field.key] = field.default !== undefined ? field.default : field.options[0].value;
+  });
+  return values;
+}
+
+function getResourceStyleValue(slot, version, key, fallback) {
+  const values = getResourceStyleValues(slot, version);
+  const value = values?.[key];
+  return value === undefined || value === null ? fallback : value;
+}
+
 function getResourceSlotFields(slot) {
   return [
     {
       ...RESOURCE_THEME_FIELD,
       default: slot.defaultThemeId || RESOURCE_THEME_FIELD.default,
     },
-    ...(slot.fields || []),
+    ...(getResourceActiveStyle(slot)?.fields || slot.fields || []),
   ];
 }
+
+const RESOURCE_STATE_FIELD_SYNC = {
+  "消耗返卡片-2档": {
+    fieldKey: "buttonState",
+    targetKey: "buttonText",
+    labels: {
+      signup: "立即报名",
+      lottery: "查看详情",
+    },
+  },
+  "消耗返卡片": {
+    fieldKey: "buttonState",
+    targetKey: "buttonText",
+    labels: {
+      signup: "立即报名",
+      lottery: "查看详情",
+    },
+  },
+};
 
 const RESOURCE_LEVEL_CONFIGS = {
   daily: {
     id: "daily",
     name: "日常级别",
-    description: "用于常规运营场景，包含 6 个日常资源位。",
+    description: "用于常规运营场景，包含 7 个日常资源位。",
     slots: [
       {
         id: "pendant",
@@ -4159,11 +4242,15 @@ const RESOURCE_LEVEL_CONFIGS = {
             type: "select",
             default: "subject-1",
             options: [
-              { label: "主体替换-方案1", value: "subject-1" },
-              { label: "主体替换-方案2", value: "subject-2" },
-              { label: "主体替换-方案3", value: "subject-3" },
-              { label: "主体替换-方案4", value: "subject-4" },
-              { label: "主体替换-方案5", value: "subject-5" },
+              { label: "DOU仔·靠礼盒", value: "subject-1" },
+              { label: "DOU仔·举加油棒", value: "subject-2" },
+              { label: "DOU仔·喊喇叭", value: "subject-3" },
+              { label: "DOU仔·扛礼盒", value: "subject-4" },
+              { label: "DOU仔·坐券拎篮", value: "subject-5" },
+              { label: "金币好券", value: "custom-1" },
+              { label: "蓝色礼盒", value: "custom-2" },
+              { label: "黄色券包", value: "custom-3" },
+              { label: "抽奖转盘", value: "custom-4" },
             ],
           },
           { key: "buttonText", label: "按钮文案", default: "七夕抽奖" },
@@ -4185,37 +4272,127 @@ const RESOURCE_LEVEL_CONFIGS = {
         name: "下单页弹窗",
         schemaId: "下单页弹窗",
         defaultThemeId: "pink",
-        fields: [
+        defaultStyleId: "classic-checkout",
+        styles: [
           {
-            key: "mainVisualImage",
-            label: "主体替换",
-            type: "select",
-            default: "subject-1",
-            options: [
-              { label: "主体替换-方案1", value: "subject-1" },
-              { label: "主体替换-方案2", value: "subject-2" },
-              { label: "主体替换-方案3", value: "subject-3" },
-              { label: "主体替换-方案4", value: "subject-4" },
-              { label: "主体替换-方案5", value: "subject-5" },
+            id: "classic-checkout",
+            name: "样式1 · 下单页默认",
+            schemaId: "下单页弹窗",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "subject-1",
+                options: [
+                  { label: "DOU仔·靠礼盒", value: "subject-1" },
+                  { label: "DOU仔·举加油棒", value: "subject-2" },
+                  { label: "DOU仔·喊喇叭", value: "subject-3" },
+                  { label: "DOU仔·扛礼盒", value: "subject-4" },
+                  { label: "DOU仔·坐券拎篮", value: "subject-5" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "好礼天天抽 赢千元流量" },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "赢千元流量" },
+              { key: "showSubtitle", label: "显示副标题", type: "boolean", default: true },
+              { key: "subtitleText", label: "副标题文案", default: "千元流量券等你抽" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
             ],
           },
-          { key: "headlineText", label: "主标题文案", default: "好礼天天抽 赢千元流量" },
           {
-            key: "showCampaignTag",
-            label: "显示活动标签",
-            type: "boolean",
-            default: true,
+            id: "classic-detail",
+            name: "样式2 · 详情页默认",
+            schemaId: "详情页弹窗",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineText", label: "主标题文案", default: "完成任务\n抽流量好礼" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "流量好礼" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
+            ],
           },
-          { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
-          { key: "headlineHighlightText", label: "标题高亮内容", default: "赢千元流量" },
           {
-            key: "showSubtitle",
-            label: "显示副标题",
-            type: "boolean",
-            default: true,
+            id: "coupon",
+            name: "样式3 · 券待使用提醒",
+            schemaId: "下单页弹窗-券提醒",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "original",
+                options: [
+                  { label: "原始IP", value: "original" },
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "你有流量券 待使用" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "流量券" },
+              { key: "buttonText", label: "按钮文案", default: "立即使用" },
+            ],
           },
-          { key: "subtitleText", label: "副标题文案", default: "千元流量券等你抽" },
-          { key: "buttonText", label: "按钮文案", default: "立即参与" },
+          {
+            id: "reward",
+            name: "样式4 · 活动奖励提醒",
+            schemaId: "下单页弹窗-活动奖励",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "活动奖励 还没抽" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "还没抽" },
+              { key: "subtitleText", label: "副标题文案", default: "快去用" },
+              { key: "buttonText", label: "按钮文案", default: "立即抽奖" },
+            ],
+          },
+        ],
+        fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "subject-1",
+                options: [
+                  { label: "DOU仔·靠礼盒", value: "subject-1" },
+                  { label: "DOU仔·举加油棒", value: "subject-2" },
+                  { label: "DOU仔·喊喇叭", value: "subject-3" },
+                  { label: "DOU仔·扛礼盒", value: "subject-4" },
+                  { label: "DOU仔·坐券拎篮", value: "subject-5" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "好礼天天抽 赢千元流量" },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "赢千元流量" },
+              { key: "showSubtitle", label: "显示副标题", type: "boolean", default: true },
+              { key: "subtitleText", label: "副标题文案", default: "千元流量券等你抽" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
         ],
       },
       {
@@ -4230,11 +4407,15 @@ const RESOURCE_LEVEL_CONFIGS = {
             type: "select",
             default: "subject-1",
             options: [
-              { label: "主体替换-方案1", value: "subject-1" },
-              { label: "主体替换-方案2", value: "subject-2" },
-              { label: "主体替换-方案3", value: "subject-3" },
-              { label: "主体替换-方案4", value: "subject-4" },
-              { label: "主体替换-方案5", value: "subject-5" },
+              { label: "DOU仔·靠礼盒", value: "subject-1" },
+              { label: "DOU仔·举加油棒", value: "subject-2" },
+              { label: "DOU仔·喊喇叭", value: "subject-3" },
+              { label: "DOU仔·扛礼盒", value: "subject-4" },
+              { label: "DOU仔·坐券拎篮", value: "subject-5" },
+              { label: "金币好券", value: "custom-1" },
+              { label: "蓝色礼盒", value: "custom-2" },
+              { label: "黄色券包", value: "custom-3" },
+              { label: "抽奖转盘", value: "custom-4" },
             ],
           },
           {
@@ -4259,13 +4440,12 @@ const RESOURCE_LEVEL_CONFIGS = {
             key: "mainVisualImage",
             label: "主体替换",
             type: "select",
-            default: "subject-1",
+            default: "custom-1",
             options: [
-              { label: "主体替换-方案1", value: "subject-1" },
-              { label: "主体替换-方案2", value: "subject-2" },
-              { label: "主体替换-方案3", value: "subject-3" },
-              { label: "主体替换-方案4", value: "subject-4" },
-              { label: "主体替换-方案5", value: "subject-5" },
+              { label: "金币好券", value: "custom-1" },
+              { label: "蓝色礼盒", value: "custom-2" },
+              { label: "黄色券包", value: "custom-3" },
+              { label: "抽奖转盘", value: "custom-4" },
             ],
           },
           {
@@ -4285,29 +4465,78 @@ const RESOURCE_LEVEL_CONFIGS = {
         name: "挽留页弹窗",
         schemaId: "挽留页弹窗",
         defaultThemeId: "pink",
+        defaultStyleId: "classic",
+        styles: [
+          {
+            id: "classic",
+            name: "样式1 · 默认样式",
+            schemaId: "挽留页弹窗",
+            fields: [
+          {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "原始IP", value: "original" },
+                  { label: "DOU仔·靠礼盒", value: "subject-1" },
+                  { label: "DOU仔·举加油棒", value: "subject-2" },
+                  { label: "DOU仔·喊喇叭", value: "subject-3" },
+                  { label: "DOU仔·扛礼盒", value: "subject-4" },
+                  { label: "DOU仔·坐券拎篮", value: "subject-5" },
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineText", label: "主标题文案", default: "完成任务 抽赢好礼" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "抽赢" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
+            ],
+          },
+          {
+            id: "expiring",
+            name: "样式2 · 抽奖机会即将过期",
+            schemaId: "挽留页弹窗-即将过期",
+            fields: [
+          {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "抽奖机会 即将过期" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "即将过期" },
+              { key: "buttonText", label: "按钮文案", default: "立即抽奖" },
+            ],
+          },
+        ],
         fields: [
           {
             key: "mainVisualImage",
             label: "主体替换",
             type: "select",
-            default: "subject-1",
+            default: "custom-1",
             options: [
-              { label: "主体替换-方案1", value: "subject-1" },
-              { label: "主体替换-方案2", value: "subject-2" },
-              { label: "主体替换-方案3", value: "subject-3" },
-              { label: "主体替换-方案4", value: "subject-4" },
-              { label: "主体替换-方案5", value: "subject-5" },
+              { label: "金币好券", value: "custom-1" },
+              { label: "蓝色礼盒", value: "custom-2" },
+              { label: "黄色券包", value: "custom-3" },
+              { label: "抽奖转盘", value: "custom-4" },
             ],
           },
-          {
-            key: "showCampaignTag",
-            label: "显示活动标签",
-            type: "boolean",
-            default: true,
-          },
+          { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
           { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
-          { key: "headlineText", label: "主标题文案", default: "投一单DOU+ 抽千元流量" },
-          { key: "headlineHighlightText", label: "标题高亮内容", default: "DOU+" },
+          { key: "headlineText", label: "主标题文案", default: "完成任务 抽赢好礼" },
+          { key: "headlineHighlightText", label: "标题高亮内容", default: "抽赢" },
           { key: "buttonText", label: "按钮文案", default: "立即参与" },
         ],
       },
@@ -4316,17 +4545,159 @@ const RESOURCE_LEVEL_CONFIGS = {
         name: "详情页弹窗",
         schemaId: "详情页弹窗",
         defaultThemeId: "pink",
+        defaultStyleId: "classic-detail",
+        styles: [
+          {
+            id: "classic-checkout",
+            name: "样式1 · 下单页默认",
+            schemaId: "下单页弹窗",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "subject-1",
+                options: [
+                  { label: "DOU仔·靠礼盒", value: "subject-1" },
+                  { label: "DOU仔·举加油棒", value: "subject-2" },
+                  { label: "DOU仔·喊喇叭", value: "subject-3" },
+                  { label: "DOU仔·扛礼盒", value: "subject-4" },
+                  { label: "DOU仔·坐券拎篮", value: "subject-5" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "好礼天天抽 赢千元流量" },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "赢千元流量" },
+              { key: "showSubtitle", label: "显示副标题", type: "boolean", default: true },
+              { key: "subtitleText", label: "副标题文案", default: "千元流量券等你抽" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
+            ],
+          },
+          {
+            id: "classic-detail",
+            name: "样式2 · 详情页默认",
+            schemaId: "详情页弹窗",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineText", label: "主标题文案", default: "完成任务\n抽流量好礼" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "流量好礼" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
+            ],
+          },
+          {
+            id: "coupon",
+            name: "样式3 · 券待使用提醒",
+            schemaId: "下单页弹窗-券提醒",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "original",
+                options: [
+                  { label: "原始IP", value: "original" },
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "你有流量券 待使用" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "流量券" },
+              { key: "buttonText", label: "按钮文案", default: "立即使用" },
+            ],
+          },
+          {
+            id: "reward",
+            name: "样式4 · 活动奖励提醒",
+            schemaId: "下单页弹窗-活动奖励",
+            fields: [
+              {
+                key: "mainVisualImage",
+                label: "主体替换",
+                type: "select",
+                default: "custom-1",
+                options: [
+                  { label: "金币好券", value: "custom-1" },
+                  { label: "蓝色礼盒", value: "custom-2" },
+                  { label: "黄色券包", value: "custom-3" },
+                  { label: "抽奖转盘", value: "custom-4" },
+                ],
+              },
+              { key: "headlineText", label: "主标题文案", default: "活动奖励 还没抽" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "还没抽" },
+              { key: "subtitleText", label: "副标题文案", default: "快去用" },
+              { key: "buttonText", label: "按钮文案", default: "立即抽奖" },
+            ],
+          },
+        ],
+        fields: [
+              { key: "showCampaignTag", label: "显示活动标签", type: "boolean", default: true },
+              { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
+              { key: "headlineText", label: "主标题文案", default: "完成任务\n抽流量好礼" },
+              { key: "headlineHighlightText", label: "标题高亮内容", default: "流量好礼" },
+              { key: "buttonText", label: "按钮文案", default: "立即参与" },
+        ],
+      },
+      {
+        id: "consumption-return-card",
+        name: "消耗返卡片",
+        schemaId: "消耗返卡片",
+        schemaByTier: {
+          2: "消耗返卡片-2档",
+          3: "消耗返卡片",
+        },
+        isConsumptionReturnCard: true,
+        defaultThemeId: "pink",
         fields: [
           {
-            key: "showCampaignTag",
-            label: "显示活动标签",
-            type: "boolean",
-            default: true,
+            key: "tierCount",
+            label: "档位",
+            type: "select",
+            default: "3",
+            options: [
+              { label: "两档", value: "2" },
+              { label: "三档", value: "3" },
+            ],
           },
-          { key: "campaignText", label: "活动标签文案", default: "DOU+双节狂欢投" },
-          { key: "headlineText", label: "主标题文案", default: "完成任务\n抽流量好礼" },
-          { key: "headlineHighlightText", label: "标题高亮内容", default: "流量好礼" },
-          { key: "buttonText", label: "按钮文案", default: "立即参与" },
+          { key: "firstAmountText", label: "第1档 · 券金额", default: "20" },
+          { key: "firstConsumeAmountText", label: "第1档 · 消耗门槛", default: "" },
+          { key: "secondAmountText", label: "第2档 · 券金额", default: "20" },
+          { key: "secondConsumeAmountText", label: "第2档 · 消耗门槛", default: "" },
+          { key: "thirdAmountText", label: "第3档 · 券金额", default: "20" },
+          { key: "thirdConsumeAmountText", label: "第3档 · 消耗门槛", default: "" },
+          { key: "pillText", label: "权益标签文案", default: "DOU+限时福利" },
+          { key: "headlineText", label: "主标题文案", default: "消耗达标赢流量券" },
+          {
+            key: "footerText",
+            label: "说明文案",
+            default: "达成累计现金消耗门槛，流量券将自动下发",
+          },
+          {
+            key: "buttonState",
+            label: "按钮状态",
+            type: "select",
+            default: "signup",
+            options: [
+              { label: "立即报名", value: "signup" },
+              { label: "查看详情", value: "lottery" },
+            ],
+          },
+          { key: "buttonText", label: "按钮文案", default: "立即报名" },
         ],
       },
     ],
@@ -4342,10 +4713,11 @@ const RESOURCE_LEVEL_CONFIGS = {
 const RESOURCE_DAILY_SLOT_ORDER = [
   "pendant",
   "checkout-popup",
-  "resource-popup-2",
   "resource-popup-1",
+  "resource-popup-2",
   "top-banner",
   "profile-center-banner",
+  "consumption-return-card",
 ];
 RESOURCE_LEVEL_CONFIGS.daily.slots.sort(
   (left, right) =>
@@ -4600,10 +4972,10 @@ const guidedPageThemePresets = [
   {
     id: "daily-cyan",
     name: "日常色系-青色",
-    background: makeGuidedPageBackground(["#ABF9FF", "#B5FBFF", "#C7E9EC", "#CAF1F3"]),
-    solidBackground: "#D0F9FC",
+    background: makeGuidedPageBackground(["#A8EEFF", "#C6F6FF", "#DCFAFF", "#ECFDFF"]),
+    solidBackground: "#D8FAFF",
     primary: "#ABF9FF",
-    secondary: "#CAF1F3",
+    secondary: "#DCFAFF",
     variantThemeId: "sky",
     filter: "none",
   },
@@ -4821,7 +5193,7 @@ function getResourceMainVisualOptions() {
     ...legacyOptions,
     {
       id: "subject-5",
-      name: "主体替换-方案5",
+      name: "DOU仔·坐券拎篮",
       previewLayers: resourceSubject5PreviewLayers,
     },
   ];
@@ -8134,84 +8506,422 @@ function renderResourceBlueprint() {
   `;
 }
 
+const RESOURCE_FEISHU_IMPORT_SCHEMAS = new Set(["消耗返卡片", "消耗返卡片-2档"]);
+
+function renderResourceFeishuImport(slot) {
+  if (!RESOURCE_FEISHU_IMPORT_SCHEMAS.has(slot.schemaId)) return "";
+  state.resourceFeishuUrls ||= {};
+  state.resourceFeishuStatus ||= {};
+  const status = state.resourceFeishuStatus[slot.id] || {};
+  return `
+    <div class="resource-feishu-import" data-resource-feishu-import="${escapeAttr(slot.id)}">
+      <div class="prd-text-import-head">
+        <div>
+          <strong>飞书文档链接</strong>
+          <span>只识别本模块的消耗返字段，其它模块不受影响</span>
+        </div>
+        <em>链接</em>
+      </div>
+      <div class="prd-feishu-import-row">
+        <input
+          type="url"
+          placeholder="https://xxx.feishu.cn/docx/xxx"
+          data-resource-feishu-input
+          value="${escapeAttr(state.resourceFeishuUrls[slot.id] || "")}"
+        />
+        <button
+          type="button"
+          data-resource-feishu-submit="${escapeAttr(slot.id)}"
+        >识别</button>
+      </div>
+      <div class="prd-feishu-import-note">
+        <span class="${status.error ? "error" : ""}">
+          ${escapeHtml(status.message || "支持 docx、doc 和 wiki 链接")}
+        </span>
+      </div>
+    </div>
+  `;
+}
+
+function getResourceFeishuConsumptionValues(adapted) {
+  return getConsumptionReturnFeishuValues(adapted);
+}
+
+function applyResourceFeishuValues(slot, values) {
+  const moduleDraft = getResourceDraft().modules?.[slot.id];
+  if (!moduleDraft) return 0;
+  const versions = moduleDraft.versions || (moduleDraft.versions = []);
+  const docVersions = (values.versions || []).filter((name) => String(name || "").trim());
+  const docVersionCount = docVersions.length;
+  while (versions.length < docVersionCount) {
+    versions.push(createDefaultResourceVersion(slot, versions.length));
+  }
+  docVersions.forEach((name, index) => {
+    if (versions[index]) versions[index].name = String(name).trim();
+  });
+  const valueFor = (list, index) => {
+    if (!Array.isArray(list)) return "";
+    const hasMultipleColumns = (list.length || 0) > 1;
+    if (!hasMultipleColumns) return list[0] || "";
+    return list[index] || "";
+  };
+  const targets = [
+    ["firstAmountText", 0],
+    ["secondAmountText", 1],
+    ["thirdAmountText", 2],
+  ];
+  let applied = 0;
+  versions.forEach((version, index) => {
+    version.values ||= {};
+    targets.forEach(([key, amountIndex]) => {
+      const value = valueFor(values.amounts[amountIndex], index);
+      if (!value) return;
+      version.values[key] = value;
+      applied += 1;
+      const threshold = valueFor(values.thresholds?.[amountIndex], index);
+      if (threshold) {
+        version.values[`${key.replace("AmountText", "ConsumeAmountText")}`] = threshold;
+        applied += 1;
+      }
+    });
+    const thirdAmount = valueFor(values.amounts[2], index);
+    const hasAnyTier =
+      valueFor(values.amounts[0], index) || valueFor(values.amounts[1], index);
+    if (thirdAmount) {
+      version.values.tierCount = "3";
+    } else if (hasAnyTier) {
+      version.values.tierCount = "2";
+    }
+    const title = valueFor(values.title, index) || values.title?.[0] || "";
+    if (title) {
+      version.values.headlineText = title;
+      applied += 1;
+    }
+  });
+  return applied;
+}
+
+function importResourceFeishuDocument(slotId) {
+  const slot = getResourceLevelConfig().slots.find((item) => item.id === slotId);
+  if (!slot) return;
+  state.resourceFeishuUrls ||= {};
+  state.resourceFeishuStatus ||= {};
+  const url = String(state.resourceFeishuUrls[slotId] || "").trim();
+  if (!url) {
+    state.resourceFeishuStatus[slotId] = { error: true, message: "请输入飞书文档链接" };
+    render();
+    return;
+  }
+  state.resourceFeishuStatus[slotId] = { message: "正在获取文档内容..." };
+  render();
+  const fail = (message) => {
+    state.resourceFeishuStatus[slotId] = { error: true, message };
+    render();
+  };
+  fetch("/api/fetch-feishu-doc", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  })
+    .then(async (res) => {
+      const text = await res.text();
+      let json;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        throw new Error(
+          ["127.0.0.1", "localhost"].includes(location.hostname)
+            ? `本地飞书读取服务不可用（HTTP ${res.status}），请在 projects 2 目录执行 npm run dev`
+            : `接口返回不是有效 JSON（HTTP ${res.status}）`,
+        );
+      }
+      if (!res.ok) {
+        throw new Error(
+          json?.error ||
+            (["127.0.0.1", "localhost"].includes(location.hostname)
+              ? `本地飞书读取服务不可用（HTTP ${res.status}），请在 projects 2 目录执行 npm run dev`
+              : `接口请求失败（HTTP ${res.status}）`),
+        );
+      }
+      return json;
+    })
+    .then((json) => {
+      if (!json?.success || !json.data || (!json.data.content && !json.data.tables?.length)) {
+        throw new Error(json?.error || "未读取到可解析的飞书表格，请检查文档结构");
+      }
+      const templateName =
+        detectPrdDocumentTemplateName(json.data.content || "") || "模板3 抽奖 + 消耗返";
+      const documentTables = Array.isArray(json.data.tables) ? json.data.tables : [];
+      let adapted = adaptPrdDocumentClipboardTables(
+        documentTables,
+        templateName,
+        [],
+        false,
+      );
+      const adaptedValues =
+        adapted && !adapted.error ? getResourceFeishuConsumptionValues(adapted) : null;
+      const hasAmounts =
+        adaptedValues?.amounts?.some((item) => item?.some((value) => value)) ||
+        false;
+      if (!adapted || adapted.error || !hasAmounts) {
+        const sheetAdapted = buildConsumptionReturnRowsFromSheets(documentTables);
+        if (sheetAdapted) adapted = sheetAdapted;
+      }
+      if (!adapted || adapted.error) {
+        throw new Error(adapted?.error || "未识别到固定格式表格，请确认文档标题和表格结构完整");
+      }
+      const applied = applyResourceFeishuValues(
+        slot,
+        getResourceFeishuConsumptionValues(adapted),
+      );
+      state.resourceFeishuStatus[slotId] = applied
+        ? { message: `已识别并同步 ${applied} 项字段` }
+        : { error: true, message: "未在文档中识别到消耗返三档金额，请检查文档结构" };
+      render();
+    })
+    .catch((error) => fail(String(error?.message || error)));
+}
+
 function renderResourceBlueprintModule(slot, draft) {
   const versions = draft.modules?.[slot.id]?.versions || [];
+  const styles = getResourceSlotStyleList(slot);
+  const activeStyle = getResourceActiveStyle(slot);
+  const activeSchema = findAtomSchema(activeStyle?.schemaId || slot.schemaId);
+  const canvasWidth = Math.round(Number(activeSchema?.dimensions?.width || 0));
+  const canvasHeight = Math.round(Number(activeSchema?.dimensions?.height || 0));
+  const canvasSizeLabel = canvasWidth && canvasHeight
+    ? `${canvasWidth}×${canvasHeight}`
+    : "";
+  const styleSelect = styles.length > 1
+    ? `
+        <select
+          class="resource-style-select"
+          data-resource-style-select="${escapeAttr(slot.id)}"
+          aria-label="${escapeAttr(`${slot.name}样式`)}"
+        >
+          ${styles.map((style) => `
+            <option value="${escapeAttr(style.id)}" ${style.id === activeStyle?.id ? "selected" : ""}>
+              ${escapeHtml(style.name)}
+            </option>
+          `).join("")}
+        </select>
+      `
+    : "";
   return `
     <section class="prd-variable-module-row has-versions">
       <article class="prd-variable-module-name">
         <div class="prd-variable-module-title-row">
           <strong>${escapeHtml(slot.name)}</strong>
+          ${canvasSizeLabel ? `<span class="resource-slot-size">${escapeHtml(canvasSizeLabel)}</span>` : ""}
+          ${styleSelect}
         </div>
         <div class="prd-variable-module-meta">
           <b>${versions.length} 个人群版本</b>
-          <span>${escapeHtml(slot.schemaId)}</span>
+          <span>${escapeHtml(activeStyle?.schemaId || slot.schemaId)}</span>
         </div>
         ${renderResourceModulePreview(slot, draft)}
       </article>
       <div class="prd-variable-section-list">
-        <section
-          class="prd-variable-version-matrix"
-          style="--prd-version-count:${versions.length}"
-        >
-          <div class="prd-variable-matrix-head">
-            <span class="prd-variable-matrix-actions">
+        ${renderResourceFeishuImport(slot)}
+        ${
+          slot.isConsumptionReturnCard
+            ? renderResourceConsumptionReturnForm(slot, versions)
+            : renderResourceStandardForm(slot, versions)
+        }
+      </div>
+    </section>
+  `;
+}
+
+function renderResourceStandardForm(slot, versions, fields = getResourceSlotFields(slot)) {
+  return `
+    <section
+      class="prd-variable-version-matrix"
+      style="--prd-version-count:${versions.length}"
+    >
+      <div class="prd-variable-matrix-head">
+        <span class="prd-variable-matrix-actions">
+          <button
+            type="button"
+            class="prd-variable-matrix-add-version"
+            data-resource-add-version="${escapeAttr(slot.id)}"
+          >＋ 人群</button>
+        </span>
+        ${versions.map((version) => `
+          <strong class="prd-variable-version-head is-manual">
+            <input
+              value="${escapeAttr(version.name)}"
+              data-resource-version-name="${escapeAttr(`${slot.id}|${version.id}`)}"
+              aria-label="${escapeAttr(`${slot.name}人群名称`)}"
+            />
+            ${versions.length > 1 ? `
               <button
                 type="button"
-                class="prd-variable-matrix-add-version"
-                data-resource-add-version="${escapeAttr(slot.id)}"
-              >＋ 人群</button>
-            </span>
-            ${versions.map((version) => `
-              <strong class="prd-variable-version-head is-manual">
-                <input
-                  value="${escapeAttr(version.name)}"
-                  data-resource-version-name="${escapeAttr(`${slot.id}|${version.id}`)}"
-                  aria-label="${escapeAttr(`${slot.name}人群名称`)}"
-                />
-                ${versions.length > 1 ? `
-                  <button
-                    type="button"
-                    data-resource-remove-version="${escapeAttr(`${slot.id}|${version.id}`)}"
-                    aria-label="删除人群"
-                  >×</button>
-                ` : ""}
-              </strong>
-            `).join("")}
-          </div>
-          ${getResourceSlotFields(slot).map((field) => `
-            <div class="prd-variable-matrix-row">
-              <span>${escapeHtml(field.label)}</span>
-              ${versions.map((version) => {
-                const value = version.values?.[field.key] ?? field.default;
-                const dataAttr = `data-resource-field="${escapeAttr(`${slot.id}|${version.id}|${field.key}`)}"`;
-                return field.type === "boolean"
-                  ? `
-                    <label class="resource-variable-checkbox">
-                      <input
-                        type="checkbox"
-                        ${dataAttr}
-                        ${value === true || value === "true" ? "checked" : ""}
-                      />
-                      <span>显示</span>
-                    </label>
-                  `
-                  : isSelectPropField(field)
-                  ? renderSelectFieldControl(
-                      field,
-                      value,
-                      `${dataAttr} class="resource-variable-select"`,
-                      `${slot.name}${version.name}${field.label}`,
-                    )
-                  : `
-                    <textarea
-                      rows="2"
-                      ${dataAttr}
-                    >${escapeHtml(value)}</textarea>
-                  `;
-              }).join("")}
-            </div>
+                data-resource-remove-version="${escapeAttr(`${slot.id}|${version.id}`)}"
+                aria-label="删除人群"
+              >×</button>
+            ` : ""}
+          </strong>
+        `).join("")}
+      </div>
+      ${fields.map((field) => `
+        <div class="prd-variable-matrix-row">
+          <span>${escapeHtml(field.label)}</span>
+          ${versions.map((version) => {
+            const value = getResourceStyleValue(slot, version, field.key, field.default);
+            const dataAttr = `data-resource-field="${escapeAttr(`${slot.id}|${version.id}|${field.key}`)}"`;
+            return field.type === "boolean"
+              ? `
+                <label class="resource-variable-checkbox">
+                  <input
+                    type="checkbox"
+                    ${dataAttr}
+                    ${value === true || value === "true" ? "checked" : ""}
+                  />
+                  <span>显示</span>
+                </label>
+              `
+              : isSelectPropField(field)
+              ? renderSelectFieldControl(
+                  field,
+                  value,
+                  `${dataAttr} class="resource-variable-select"`,
+                  `${slot.name}${version.name}${field.label}`,
+                )
+              : `
+                <textarea
+                  rows="2"
+                  ${dataAttr}
+                >${escapeHtml(value)}</textarea>
+              `;
+          }).join("")}
+        </div>
+      `).join("")}
+    </section>
+  `;
+}
+
+function renderResourceConsumptionReturnForm(slot, versions) {
+  const tiers = ["first", "second", "third"];
+  const tierCounts = versions.map((version) => getResourceVersionTierCount(slot, version));
+  const visibleTierCount = Math.max(2, ...tierCounts);
+  const fieldDefault = (key) =>
+    slot.fields.find((field) => field.key === key)?.default ?? "";
+  const fieldValue = (version, key) => {
+    const value = version.values?.[key];
+    return value === undefined || value === null ? fieldDefault(key) : value;
+  };
+  const renderTierInput = (version, key, label) => `
+    <label class="prd-consumption-return-input">
+      <span>${escapeHtml(label)}</span>
+      <textarea
+        rows="1"
+        aria-label="${escapeAttr(`${version.name}${label}`)}"
+        data-resource-field="${escapeAttr(`${slot.id}|${version.id}|${key}`)}"
+      >${escapeHtml(fieldValue(version, key))}</textarea>
+    </label>
+  `;
+  const rows = versions.map((version) => {
+    const tierCount = getResourceVersionTierCount(slot, version);
+    return `
+      <div class="prd-consumption-return-row">
+        <div class="prd-consumption-return-version is-manual">
+          <input
+            type="text"
+            value="${escapeAttr(version.name)}"
+            aria-label="版本名称"
+            data-resource-version-name="${escapeAttr(`${slot.id}|${version.id}`)}"
+          />
+          <select
+            class="prd-consumption-return-version-tier-select is-${tierCount}-tier"
+            aria-label="${escapeAttr(`${version.name}返券档位`)}"
+            data-resource-tier-select="${escapeAttr(`${slot.id}|${version.id}`)}"
+          >
+            <option value="2" ${tierCount === 2 ? "selected" : ""}>两档</option>
+            <option value="3" ${tierCount === 3 ? "selected" : ""}>三档</option>
+          </select>
+          ${
+            versions.length > 1
+              ? `<button
+                  type="button"
+                  aria-label="删除版本"
+                  title="删除版本"
+                  data-resource-remove-version="${escapeAttr(`${slot.id}|${version.id}`)}"
+                >×</button>`
+              : ""
+          }
+        </div>
+        ${tiers.slice(0, visibleTierCount).map((tier, index) => (
+          index + 1 > tierCount
+            ? `<div class="prd-consumption-return-cell is-hidden-tier" aria-hidden="true"></div>`
+            : `
+              <div class="prd-consumption-return-cell">
+                ${renderTierInput(version, `${tier}ConsumeAmountText`, "满")}
+                ${renderTierInput(version, `${tier}AmountText`, "赠")}
+              </div>
+            `
+        )).join("")}
+      </div>
+    `;
+  }).join("");
+  const sharedKeys = ["pillText", "headlineText", "footerText", "buttonState", "buttonText"];
+  const baseVersion = versions[0];
+  const sharedRows = sharedKeys.map((key) => {
+    const field = slot.fields.find((item) => item.key === key);
+    if (!field || !baseVersion) return "";
+    const value = fieldValue(baseVersion, key);
+    const attr = `data-resource-shared-field="${escapeAttr(`${slot.id}|${key}`)}"`;
+    return `
+      <div class="prd-variable-matrix-row">
+        <span>${escapeHtml(field.label)}</span>
+        ${
+          isSelectPropField(field)
+            ? renderSelectFieldControl(field, value, `${attr} class="resource-variable-select"`, `${slot.name}${field.label}`)
+            : `<textarea rows="2" ${attr}>${escapeHtml(value)}</textarea>`
+        }
+      </div>
+    `;
+  }).join("");
+  return `
+    <section class="prd-variable-matrix-section prd-consumption-return-section">
+      <div class="prd-variable-matrix-section-head">
+        <strong class="prd-consumption-return-title">返券配置</strong>
+      </div>
+      <div class="prd-consumption-return-matrix" style="--prd-return-tier-count:${visibleTierCount}">
+        <div class="prd-consumption-return-head">
+          <strong class="prd-consumption-return-version-head">
+            <span>版本</span>
+            <button
+              type="button"
+              class="prd-variable-matrix-add-version"
+              data-resource-add-version="${escapeAttr(slot.id)}"
+              aria-label="新增返券配置人群"
+            >＋ 人群</button>
+          </strong>
+          ${Array.from({ length: visibleTierCount }, (_, index) => `
+            <strong class="prd-consumption-return-tier-head">
+              <span>第${index + 1}档</span>
+            </strong>
           `).join("")}
-        </section>
+        </div>
+        ${rows}
+      </div>
+    </section>
+    <section class="prd-variable-matrix-section prd-consumption-return-section">
+      <div class="prd-variable-matrix-section-head">
+        <strong class="prd-consumption-return-title">通用信息</strong>
+      </div>
+      <div
+        class="prd-variable-version-matrix prd-resource-shared-matrix"
+        style="--prd-version-count:1"
+      >
+        <div class="prd-variable-matrix-head">
+          <span class="prd-variable-matrix-actions"></span>
+          <strong class="prd-variable-version-head">
+            <span>共用一套</span>
+          </strong>
+        </div>
+        ${sharedRows}
       </div>
     </section>
   `;
@@ -8228,15 +8938,94 @@ function getResourceVersionThemeId(slot, version) {
   return getGuidedThemePreset(requestedThemeId)?.id || RESOURCE_THEME_FIELD.default;
 }
 
+function getResourceVersionTierCount(slot, version) {
+  const tierCount = Number(version?.values?.tierCount);
+  return slot?.schemaByTier?.[tierCount] ? tierCount : Number(slot?.fields?.find((field) => field.key === "tierCount")?.default || 3);
+}
+
+function getResourceVersionSchemaId(slot, version) {
+  const tierSchemaId = slot?.schemaByTier?.[getResourceVersionTierCount(slot, version)];
+  if (tierSchemaId) return tierSchemaId;
+  return getResourceActiveStyle(slot)?.schemaId || slot.schemaId;
+}
+
 function createResourceVersionNode(slot, version) {
-  const props = { ...(version?.values || {}) };
+  const props = { ...getResourceStyleValues(slot, version) };
   delete props.__themeId;
-  const node = createAtomNode(slot.schemaId, props);
+  delete props.tierCount;
+  const node = createAtomNode(getResourceVersionSchemaId(slot, version), props);
   applyThemeBoundVariantsToNodes([node], getResourceVersionThemeId(slot, version));
   return node;
 }
 
+function renderResourcePreviewPanel(node, scaleInfo) {
+  const { previewWidth, previewHeight, previewScale, scaledHeight, leftOffset } = scaleInfo;
+  return `
+    <div
+      class="prd-module-preview is-canvas resource-module-preview"
+      style="--prd-preview-page-width:${previewWidth}px;--prd-preview-page-height:${previewHeight}px;--prd-preview-scale:${previewScale};height:${scaledHeight}px;"
+    >
+      <div class="prd-module-preview-canvas-stage" style="margin-left:${leftOffset}px;">
+        <section class="guided-page-shell prd-module-preview-shell">
+          <div class="phone guided-phone prd-module-preview-phone">
+            <div class="page guided-theme-page prd-module-preview-page">
+              ${renderBlueprintCanvasNode(node)}
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  `;
+}
+
+function getResourcePreviewScaleInfo(node, maxWidth = 208, maxHeight = 220) {
+  const dimensions = getNodeEstimatedExportDimensions(node);
+  const previewWidth = Math.max(1, Number(dimensions.width || 300));
+  const previewHeight = Math.max(1, Number(dimensions.height || 300));
+  const previewScale = Math.min(1, maxWidth / previewWidth, maxHeight / previewHeight);
+  return {
+    previewWidth,
+    previewHeight,
+    previewScale,
+    scaledWidth: Math.ceil(previewWidth * previewScale),
+    scaledHeight: Math.ceil(previewHeight * previewScale),
+    leftOffset: Math.max(0, Math.floor((maxWidth - Math.ceil(previewWidth * previewScale)) / 2)),
+  };
+}
+
+function renderResourceCardStatePreviews(slot, draft) {
+  const version = getResourcePreviewVersion(slot, draft);
+  const baseNode = createResourceVersionNode(slot, version);
+  const stateSchema = findAtomSchema(getResourceVersionSchemaId(slot, version));
+  const states = (stateSchema?.states || []).map((state) => ({
+    id: state.id,
+    name: state.name,
+    props: state.props || {},
+  }));
+  const panels = states.map((state) => {
+    const node = cloneNodeForLineage(baseNode);
+    node.props = { ...(node.props || {}), ...state.props };
+    return `
+      <figure class="resource-state-preview">
+        <figcaption>${escapeHtml(state.name)}</figcaption>
+        ${renderResourcePreviewPanel(node, getResourcePreviewScaleInfo(node, 190, 106))}
+      </figure>
+    `;
+  }).join("");
+  return `
+    <div
+      class="resource-state-previews"
+      data-resource-module-preview="${escapeAttr(slot.id)}"
+      data-resource-preview-version="${escapeAttr(version?.id || "")}"
+      aria-label="${escapeAttr(`${slot.name}双状态预览`)}"
+    >
+      ${panels}
+    </div>
+  `;
+}
+
 function renderResourceModulePreview(slot, draft) {
+  if (slot.isConsumptionReturnCard) return renderResourceCardStatePreviews(slot, draft);
   const version = getResourcePreviewVersion(slot, draft);
   const node = createResourceVersionNode(slot, version);
   const dimensions = getNodeEstimatedExportDimensions(node);
@@ -9735,7 +10524,10 @@ function getThemeCheckoutGradient(
         .slice(0, 3);
   if (selectedColors.length < 3) return background;
   const angle = background.match(/linear-gradient\(\s*([^,]+)/i)?.[1] || "180deg";
-  return `linear-gradient(${angle}, ${selectedColors[0]} 0%, ${selectedColors[1]} 20%, ${lightenThemeHexColor(selectedColors[2])} 100%)`;
+  const endColor = theme?.id === "daily-cyan"
+    ? lightenThemeHexColor(selectedColors[2], 0.08)
+    : lightenThemeHexColor(selectedColors[2]);
+  return `linear-gradient(${angle}, ${selectedColors[0]} 0%, ${selectedColors[1]} 20%, ${endColor} 100%)`;
 }
 
 function getThemeRibbonColor(themeId) {
@@ -9822,6 +10614,102 @@ function getThemeHeadlineTextColor(themeId) {
   return textColorMap[themeId] || textColorMap[getGuidedVariantThemeId(themeId)] || "#2C0113";
 }
 
+const CHECKOUT_SHEET_PALETTES = {
+  pink: {
+    accent: "#F0006C",
+    frame: "#FFA4B8",
+    tint: "#FFD4E9",
+    band: ["#FE3F70", "#FE1F97"],
+  },
+  sky: {
+    accent: "#006CE4",
+    frame: "#CAE1FD",
+    tint: "#E8ECFA",
+    band: ["#3C93FE", "#026FE8"],
+  },
+  "daily-cyan": {
+    accent: "#0090D8",
+    frame: "#B8F2FF",
+    tint: "#E4FCFF",
+    band: ["#02C7F5", "#02B2FE"],
+  },
+  "daily-purple": {
+    accent: "#840CE4",
+    frame: "#E7D2FB",
+    tint: "#EFDEFA",
+    band: ["#B645FE", "#C300FE"],
+  },
+  "daily-green": {
+    accent: "#549C00",
+    frame: "#D8F9B9",
+    tint: "#F0F6E1",
+    band: ["#8ED836", "#9DD423"],
+  },
+  apricot: {
+    accent: "#FC4800",
+    frame: "#F3D9C6",
+    tint: "#FEE5E0",
+    band: ["#FE4D01", "#FD6F01"],
+  },
+  "daily-yellow": {
+    accent: "#FC6C00",
+    frame: "#F3E2C6",
+    tint: "#FEF2E7",
+    band: ["#FED300", "#FE9E01"],
+  },
+};
+
+const CHECKOUT_CARD_TUNING = {
+  "daily-yellow": { hueOffset: 40, saturate: 3.4, strength: 0.8 },
+  "daily-cyan": { saturate: 3.2, strength: 0.8 },
+  "daily-green": { saturate: 3.2, strength: 0.8 },
+};
+
+function getCheckoutSheetPalette(themeId) {
+  return CHECKOUT_SHEET_PALETTES[themeId] || null;
+}
+
+function getHexHue(hex) {
+  const match = String(hex || "").trim().match(/^#([0-9a-f]{6})$/i);
+  if (!match) return 348;
+  const r = parseInt(match[1].slice(0, 2), 16) / 255;
+  const g = parseInt(match[1].slice(2, 4), 16) / 255;
+  const b = parseInt(match[1].slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (delta === 0) return 348;
+  let hue;
+  if (max === r) hue = ((g - b) / delta) % 6;
+  else if (max === g) hue = (b - r) / delta + 2;
+  else hue = (r - g) / delta + 4;
+  hue *= 60;
+  return hue < 0 ? hue + 360 : hue;
+}
+
+function getThemeHueShift(themeId) {
+  if (themeId === "pink") return 0;
+  const accent = getThemeHeadlineHighlightColor(themeId);
+  const match = String(accent).trim().match(/^#([0-9a-f]{6})$/i);
+  if (!match) return 0;
+  const value = match[1];
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (delta === 0) return 0;
+  let hue;
+  if (max === r) hue = ((g - b) / delta) % 6;
+  else if (max === g) hue = (b - r) / delta + 2;
+  else hue = (r - g) / delta + 4;
+  hue *= 60;
+  if (hue < 0) hue += 360;
+  const baseHue = 348;
+  return Math.round(((hue - baseHue + 540) % 360) - 180);
+}
+
 function getThemeResourceHeadlineTextColor(themeId) {
   return themeId === "node-anniversary"
     ? "#FFFFFF"
@@ -9857,9 +10745,16 @@ function applyDirectThemePropsToAtomNode(node, themeId) {
         `linear-gradient(${direction}, #CF0038 0%, #F84B74 28%, #FBB3C0 66%, #FEE7EA 92%)`;
     } else {
       const endStop = node.schemaId === "个人中心banner" ? "73.03%" : "81.44%";
-      const adjustedGradientStart = lightenThemeHexColor(theme?.primary, 0.15);
+      const bannerPalette = String(theme?.background || "").match(/#[0-9a-f]{6}/gi) || [];
+      const adjustedGradientStart = themeId === "daily-cyan"
+        ? (bannerPalette[0] || lightenThemeHexColor(theme?.primary, 0.15))
+        : lightenThemeHexColor(theme?.primary, 0.15);
       node.props.background = `linear-gradient(90deg, ${adjustedGradientStart} 0%, ${adjustedGradientEnd} ${endStop})`;
     }
+  }
+  if (isTwoColorBanner) {
+    node.props = node.props || {};
+    node.props.burstColor = getThemeButtonBackgroundColor(themeId);
   }
   if (isTwoColorPopup && "background" in node.props) {
     node.props.background = getThemeCheckoutGradient(theme);
@@ -9879,6 +10774,63 @@ function applyDirectThemePropsToAtomNode(node, themeId) {
   if (usesHeaderVisualEffects && "buttonTextColor" in node.props) {
     node.props.buttonTextColor = getThemeButtonTextColor(themeId);
   }
+  if (
+    new Set([
+      "下单页弹窗-券提醒",
+      "下单页弹窗-活动奖励",
+      "挽留页弹窗-即将过期",
+    ]).has(node.schemaId)
+  ) {
+    const isPinkTheme = themeId === "pink";
+    const accent = getThemeHeadlineHighlightColor(themeId);
+    const tint = isPinkTheme
+      ? (node.schemaId === "下单页弹窗-券提醒" ? "#FFD2D6" : "#FFA0B1")
+      : (theme?.solidBackground || theme?.secondary || "#FFD2D6");
+    node.props = node.props || {};
+    node.props.textColor = getThemeResourceHeadlineTextColor(themeId);
+    node.props.accentColor = accent;
+    node.props.glowColor = isPinkTheme ? "#FFD9E4" : (theme?.solidBackground || "#FFE9EE");
+    node.props.cardTint = tint;
+    node.props.frameColor = isPinkTheme
+      ? "rgba(255, 166, 189, 1)"
+      : (theme?.solidBackground || theme?.secondary || "#FFCCD8");
+    node.props.barGradientStart = isPinkTheme ? "#FF4666" : accent;
+    node.props.barGradientEnd = isPinkTheme ? "#FF4666" : lightenThemeHexColor(accent, 0.16);
+    node.props.buttonGradientStart = isPinkTheme ? "#FF4C5D" : accent;
+    node.props.buttonGradientEnd = isPinkTheme ? "#FF416F" : lightenThemeHexColor(accent, 0.18);
+    node.props.hueShift = getThemeHueShift(themeId);
+    const sheetPalette = getCheckoutSheetPalette(themeId);
+    if (sheetPalette) {
+      node.props.accentColor = sheetPalette.accent;
+      node.props.frameColor = sheetPalette.frame;
+      node.props.cardTint = sheetPalette.tint;
+      node.props.barGradientStart = sheetPalette.band[0];
+      node.props.barGradientEnd = sheetPalette.band[1];
+      const sheetButtonGradient = getThemeButtonGradient(themeId);
+      node.props.buttonGradientStart = sheetButtonGradient.start;
+      node.props.buttonGradientEnd = sheetButtonGradient.end;
+      node.props.pillTextColor = sheetButtonGradient.start;
+      const sheetHueShift = Math.round(getHexHue(sheetPalette.accent) - getHexHue("#FF4666"));
+      node.props.hueShift = sheetHueShift;
+      delete node.props.cardHueShift;
+      delete node.props.cardSaturate;
+      delete node.props.cardStrength;
+      const cardTuning = CHECKOUT_CARD_TUNING[themeId];
+      if (cardTuning) {
+        if (cardTuning.hueOffset) {
+          node.props.cardHueShift = sheetHueShift + cardTuning.hueOffset;
+        }
+        node.props.cardSaturate = cardTuning.saturate;
+        node.props.cardStrength = cardTuning.strength;
+      }
+    }
+  }
+  if (node.schemaId === "挂件") {
+    const buttonGradient = getThemeButtonGradient(themeId);
+    node.props = node.props || {};
+    node.props.buttonGradientStart = buttonGradient.start;
+    node.props.buttonGradientEnd = buttonGradient.end;
+  }
   if (new Set(["下单页弹窗", "顶部banner", "个人中心banner", "挽留页弹窗", "详情页弹窗"]).has(node.schemaId)) {
     const buttonGradient = getThemeButtonGradient(themeId);
     if ("buttonGradientStart" in node.props) {
@@ -9887,14 +10839,6 @@ function applyDirectThemePropsToAtomNode(node, themeId) {
     if ("buttonGradientEnd" in node.props) {
       node.props.buttonGradientEnd = buttonGradient.end;
     }
-  }
-  if (node.schemaId === "挂件") {
-    const buttonGradient =
-      themeId === "node-anniversary"
-        ? getThemeButtonGradient(themeId)
-        : { start: "", end: "" };
-    node.props.buttonGradientStart = buttonGradient.start;
-    node.props.buttonGradientEnd = buttonGradient.end;
   }
   if (usesHeaderVisualEffects && "ribbonColor" in node.props) {
     node.props.ribbonColor = getThemeRibbonColor(themeId);
@@ -22868,6 +23812,22 @@ const guidedCutExportRules = {
       description: "",
     },
   },
+  "消耗返卡片": {
+    exportWidth: 750,
+    exportHeight: 400,
+    exportSideSpace: 15,
+    exportPropOverrides: {
+      hideConsumeAmount: true,
+    },
+  },
+  "消耗返卡片-2档": {
+    exportWidth: 750,
+    exportHeight: 400,
+    exportSideSpace: 15,
+    exportPropOverrides: {
+      hideConsumeAmount: true,
+    },
+  },
 };
 
 function getGuidedCutExportRule(node) {
@@ -22970,9 +23930,10 @@ function getExportEntryDimensions(entry) {
     entry?.exportKind !== "page-background"
   ) {
     const dimensions = entry?.dimensions || getNodeEstimatedExportDimensions(node);
+    const rule = getGuidedCutExportRule(node);
     return {
-      width: Number(dimensions.width || 300),
-      height: Number(dimensions.height || 300),
+      width: Number(rule.exportWidth || dimensions.width || 300),
+      height: Number(rule.exportHeight || dimensions.height || 300),
     };
   }
   if (entry?.exportKind === "page-background") {
@@ -23005,6 +23966,7 @@ function getExportEntryDimensions(entry) {
 
 function hasFixedGuidedExportHeight(entry) {
   const node = entry?.node || entry?.sourceNode || {};
+  if (getGuidedCutExportRule(node)?.exportHeight) return true;
   return (
     entry?.exportKind === "page-background" ||
     entry?.exportKind === "fallback-page" ||
@@ -23831,20 +24793,8 @@ function syncGuidedDynamicExportPreviewHeights() {
     });
 }
 
-const ANIMATED_RESOURCE_EXPORT_SCHEMAS = new Set([
-  "挂件",
-  "下单页弹窗",
-  "挽留页弹窗",
-  "资源弹窗2",
-  "详情页弹窗",
-  "资源弹窗1",
-]);
-
 function isAnimatedResourceExportEntry(entry) {
-  if (state.workflowType !== "resource") return false;
-  const node = entry?.node || entry?.sourceNode;
-  return ANIMATED_RESOURCE_EXPORT_SCHEMAS.has(node?.schemaId) ||
-    ANIMATED_RESOURCE_EXPORT_SCHEMAS.has(node?.name);
+  return supportsResourceGif(entry, state.workflowType);
 }
 
 function renderGuidedExportCard(entry) {
@@ -24892,6 +25842,18 @@ function bindEvents() {
 
     if (event.target.closest("[data-resource-generate]")) {
       enterResourcePreview();
+      return;
+    }
+
+    const resourceFeishuSubmit = event.target.closest("[data-resource-feishu-submit]");
+    if (resourceFeishuSubmit) {
+      const slotId = resourceFeishuSubmit.dataset.resourceFeishuSubmit;
+      const input = resourceFeishuSubmit
+        .closest("[data-resource-feishu-import]")
+        ?.querySelector("[data-resource-feishu-input]");
+      state.resourceFeishuUrls ||= {};
+      state.resourceFeishuUrls[slotId] = input?.value || "";
+      importResourceFeishuDocument(slotId);
       return;
     }
 
@@ -27429,6 +28391,59 @@ function bindEvents() {
       return;
     }
 
+    const resourceSharedField = event.target.closest("[data-resource-shared-field]");
+    if (resourceSharedField) {
+      const [slotId, propKey] = resourceSharedField.dataset.resourceSharedField.split("|");
+      const versions = getResourceDraft().modules?.[slotId]?.versions || [];
+      versions.forEach((version) => {
+        version.values ||= {};
+        version.values[propKey] = resourceSharedField.value;
+        if (propKey === "buttonState") {
+          version.values.buttonText =
+            resourceSharedField.value === "lottery" ? "查看详情" : "立即报名";
+        }
+      });
+      if (propKey === "buttonState") {
+        render();
+        return;
+      }
+      refreshResourceModulePreview(slotId, versions[0]?.id);
+      return;
+    }
+
+    const resourceTierSelect = event.target.closest("[data-resource-tier-select]");
+    if (resourceTierSelect) {
+      const [slotId, versionId] = resourceTierSelect.dataset.resourceTierSelect.split("|");
+      const version = getResourceDraft().modules?.[slotId]?.versions.find(
+        (item) => item.id === versionId,
+      );
+      if (version) {
+        version.values ||= {};
+        version.values.tierCount = resourceTierSelect.value;
+        refreshResourceModulePreview(slotId, versionId);
+        render();
+      }
+      return;
+    }
+
+    const resourceStyleSelect = event.target.closest("[data-resource-style-select]");
+    if (resourceStyleSelect) {
+      const slotId = resourceStyleSelect.dataset.resourceStyleSelect;
+      const draft = getResourceDraft();
+      const moduleDraft = draft.modules?.[slotId];
+      if (moduleDraft) {
+        moduleDraft.styleId = resourceStyleSelect.value;
+        const slot = getResourceLevelConfig().slots.find((item) => item.id === slotId);
+        if (slot) {
+          (moduleDraft.versions || []).forEach((version) => {
+            getResourceStyleValues(slot, version);
+          });
+        }
+        render();
+      }
+      return;
+    }
+
     const resourceField = event.target.closest("[data-resource-field]");
     if (resourceField) {
       const [slotId, versionId, propKey] = resourceField.dataset.resourceField.split("|");
@@ -27437,9 +28452,27 @@ function bindEvents() {
       );
       if (version) {
         version.values ||= {};
-        version.values[propKey] = resourceField.type === "checkbox"
+        const nextValue = resourceField.type === "checkbox"
           ? resourceField.checked
           : resourceField.value;
+        const styleSlot = getResourceLevelConfig().slots.find((item) => item.id === slotId);
+        if (styleSlot?.styles?.length && propKey !== "__themeId") {
+          getResourceStyleValues(styleSlot, version)[propKey] = nextValue;
+        } else {
+          version.values[propKey] = nextValue;
+        }
+        const slot = getResourceLevelConfig().slots.find((item) => item.id === slotId);
+        const stateSync = RESOURCE_STATE_FIELD_SYNC[slot?.schemaId];
+        if (stateSync && propKey === stateSync.fieldKey) {
+          const nextText = stateSync.labels[resourceField.value] || "";
+          if (nextText) {
+            version.values[stateSync.targetKey] = nextText;
+            const target = document.querySelector(
+              `[data-resource-field="${CSS.escape(`${slotId}|${versionId}|${stateSync.targetKey}`)}"]`,
+            );
+            if (target) target.value = nextText;
+          }
+        }
       }
       refreshResourceModulePreview(slotId, versionId);
       return;

@@ -1,5 +1,6 @@
 .page {
   --profile-banner-background: linear-gradient(90deg, #d39aff 0%, #f7ebff 73.03%);
+  --profile-banner-burst-color: #ff62b8;
   --profile-banner-text-color: #240939;
   --profile-banner-highlight-color: #8d16e8;
   --profile-banner-button-start: #ff180e;
@@ -13,12 +14,12 @@
 }
 
 .copy {
-  width: 326px;
+  width: 310px;
   height: 71px;
   position: absolute;
   z-index: 2;
   top: 23.2px;
-  left: 21.8px;
+  left: 30px;
 }
 
 .campaignText {
@@ -39,7 +40,7 @@
 }
 
 .headline {
-  width: 326px;
+  width: 310px;
   height: 38px;
   overflow: visible;
   position: absolute;
@@ -55,10 +56,6 @@
   color: var(--profile-banner-text-color);
 }
 
-.headlineWithoutSubtitle {
-  top: 17.8px;
-}
-
 .headlineHighlight {
   color: var(--profile-banner-highlight-color);
 }
@@ -72,6 +69,24 @@
   left: 348px;
   object-fit: fill;
   transform-origin: center;
+}
+
+/* 右侧网格爆炸底纹：静态、低透明度，位于主体和文字下方 */
+.gridBurst {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: -40px;
+  height: 155%;
+  aspect-ratio: 555 / 400;
+  background-color: var(--profile-banner-burst-color);
+  opacity: 0.1;
+  transform: translateY(-50%);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
 }
 
 .actionButton {
@@ -108,4 +123,32 @@
   white-space: nowrap;
   text-align: center;
   color: #ffffff;
+}
+
+/* 无副标题：标题在上、按钮在下左对齐堆叠，标题上方留白加大，按钮整体等比缩小 */
+.pageNoSubtitle .copy {
+  top: 24px;
+  height: 38px;
+}
+
+.pageNoSubtitle .headline {
+  top: 0;
+}
+
+.pageNoSubtitle .actionButton {
+  top: 64px;
+  left: 30px;
+  width: 110px;
+  height: 42px;
+}
+
+.pageNoSubtitle .buttonText {
+  width: 89px;
+  height: 26px;
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.pageNoSubtitle .mainVisual {
+  left: 489px;
 }

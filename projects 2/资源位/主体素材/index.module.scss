@@ -1,0 +1,39 @@
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: center;
+  animation: subjectPulse 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.static {
+  animation: none;
+}
+
+/* 与按钮弹跳动效同频：只做等比缩放，不旋转、不位移 */
+@keyframes subjectPulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg {
+    animation: none;
+  }
+}

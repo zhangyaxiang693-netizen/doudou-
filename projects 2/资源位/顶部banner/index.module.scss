@@ -8,6 +8,7 @@
 
 .container {
   --top-banner-background: linear-gradient(90deg, #d39aff 0%, #f7ebff 81.44%);
+  --top-banner-burst-color: #ff62b8;
   --top-banner-text-color: #240939;
   --top-banner-highlight-color: #8d16e8;
   --top-banner-button-start: #ff180e;
@@ -117,4 +118,22 @@
   left: 653.35px;
   object-fit: contain;
   transform-origin: center;
+}
+
+/* 右侧网格爆炸底纹：静态、低透明度，位于主体和文字下方 */
+.gridBurst {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: -80px;
+  height: 155%;
+  aspect-ratio: 555 / 400;
+  background-color: var(--top-banner-burst-color);
+  opacity: 0.1;
+  transform: translateY(-50%);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
 }

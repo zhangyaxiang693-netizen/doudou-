@@ -1,0 +1,231 @@
+.page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 720px;
+  height: 401px;
+}
+.wrap {
+  width: 720px;
+  height: 401px;
+  border-radius: 24px;
+  box-sizing: border-box;
+  background: linear-gradient(
+    197deg,
+    var(--consume-tint) 2.09%,
+    #fffafb 31.09%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  position: relative;
+}
+.container3 {
+  width: 685px;
+  height: 201px;
+  margin-left: 35px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.content3 {
+  width: 236.66px;
+  height: 188px;
+  margin-top: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.main1 {
+  width: 236.66px;
+  height: 53.09px;
+  position: relative;
+}
+.section {
+  width: 236.66px;
+  height: 38.09px;
+  border-radius: 198.55px;
+  box-sizing: border-box;
+  background: linear-gradient(
+    90deg,
+    var(--consume-pill-start) 0%,
+    var(--consume-pill-end) 28.89%
+  );
+  position: absolute;
+  top: 15px;
+  left: 0px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+.text7 {
+  margin-top: 6px;
+  margin-right: 14.66px;
+  width: 163px;
+  height: 25.99px;
+  font-family: "Douyin Sans";
+  font-size: 25.37px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 1);
+  line-height: 25.37px;
+  letter-spacing: -0.04em;
+  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.image3 {
+  width: 58px;
+  height: 53px;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+}
+.content2 {
+  width: 193px;
+  height: 171px;
+  margin-top: 30px;
+  margin-left: 11.34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.text5 {
+  width: 193px;
+  height: 34.99px;
+  font-family: "PingFang SC";
+  font-size: 24.07px;
+  white-space: nowrap;
+  color: rgba(30, 1, 17, 1);
+  line-height: 34.09px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.content4 {
+  width: 181px;
+  height: 201px;
+  margin-left: 63px;
+  position: relative;
+}
+.image6 {
+  width: 181px;
+  height: 122px;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+}
+.packets {
+  position: absolute;
+  top: 99px;
+  left: 0px;
+  width: 720px;
+  height: 102px;
+}
+.packet {
+  position: absolute;
+  top: 0px;
+  width: 86px;
+  height: 102px;
+}
+.packetImage {
+  width: 86px;
+  height: 102px;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+}
+.packetAmount {
+  position: absolute;
+  top: 2px;
+  left: 25px;
+  transform: rotate(5.968584416983065deg);
+  font-family: "Douyin Number ABC ExtraBold";
+  font-size: 36.1px;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--consume-accent);
+  line-height: normal;
+  letter-spacing: -0.06em;
+  font-weight: 800;
+}
+.container1 {
+  margin-top: 21px;
+  margin-left: 35px;
+  position: relative;
+  width: 655.82px;
+  height: 28.11px;
+}
+.image1 {
+  width: 655.82px;
+  height: 28.11px;
+  position: absolute;
+  top: 0.01px;
+  left: 0px;
+  background-image: url("./assets/progress.png");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.container2 {
+  width: 720px;
+  height: 58px;
+  margin-top: 12.89px;
+  margin-left: 0px;
+  position: relative;
+}
+.label {
+  position: absolute;
+  top: 0px;
+  width: 200px;
+  text-align: center;
+  font-family: "PingFang SC";
+  font-size: 22.06px;
+  color: rgba(100, 102, 107, 1);
+  line-height: 28.08px;
+  font-weight: 500;
+}
+.container {
+  width: 669.46px;
+  height: 35.09px;
+  margin-top: 15px;
+  margin-left: 30px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.content {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 458px;
+  height: 35px;
+}
+.text1 {
+  font-family: "PingFang SC";
+  font-size: 24.07px;
+  white-space: nowrap;
+  color: rgba(50, 51, 53, 1);
+  line-height: 34.09px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.text {
+  margin-top: 1px;
+  margin-left: 91px;
+  font-family: "PingFang SC";
+  font-size: 24.07px;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--consume-accent);
+  line-height: 34.09px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.image {
+  width: 12.28px;
+  height: 21.06px;
+  margin-top: 7px;
+  margin-left: 11.91px;
+}

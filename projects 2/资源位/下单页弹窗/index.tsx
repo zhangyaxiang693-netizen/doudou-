@@ -6,6 +6,8 @@ import burstUrl from '../../头图/assets/爆炸 1.png'
 import glowUrl from '../../头图/assets/Group 2147240474.png'
 import LayeredMainVisual from '../分层主视觉'
 
+const SUBJECT_SCHEMES = ['subject-1', 'subject-2', 'subject-3', 'subject-4', 'subject-5']
+
 export type IGeneratedComponent = {
   headlineText?: string
   campaignText?: string
@@ -197,10 +199,11 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   const buttonStyle = {
     background: `linear-gradient(90deg, ${buttonGradientStart} 0%, ${buttonGradientEnd} 100%)`,
   }
-  const baseSubjectStyle = subjectStyles[mainVisualImage] || {}
+  const effectiveSubject = SUBJECT_SCHEMES.includes(mainVisualImage) ? mainVisualImage : 'subject-1'
+  const baseSubjectStyle = subjectStyles[effectiveSubject] || {}
   const subjectTransform = [
     baseSubjectStyle.transform,
-    showCampaignTag && showSubtitle ? 'translateY(12px) scale(0.92)' : '',
+    showCampaignTag && showSubtitle ? 'translateY(12px)' : '',
   ].filter(Boolean).join(' ')
   const subjectStyle: React.CSSProperties = {
     ...baseSubjectStyle,
@@ -269,11 +272,14 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
           <div className={styles.image3}>
             <div className={styles.burst} style={burstStyle} />
             <img src={glowUrl} className={styles.glow} style={glowStyle} />
-            <LayeredMainVisual
-              scheme={mainVisualImage}
-              className={styles.image4}
-              style={subjectStyle}
-            />
+            <div className={styles.image4Pulse}>
+              <LayeredMainVisual
+                scheme={effectiveSubject}
+                className={styles.image4}
+                style={subjectStyle}
+                animated={false}
+              />
+            </div>
             <div
               className={styles.actionButton}
               style={buttonStyle}

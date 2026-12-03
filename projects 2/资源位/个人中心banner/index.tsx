@@ -1,11 +1,8 @@
 /* eslint-disable*/
 import React, {useLayoutEffect, useRef} from 'react'
 import styles from './index.module.scss'
-import subject1 from '../../头图/主体替换/主体替换-方案1.png'
-import subject2 from '../../头图/主体替换/主体替换-方案2.png'
-import subject3 from '../../头图/主体替换/主体替换-方案3.png'
-import subject4 from '../../头图/主体替换/主体替换-方案4.png'
-import LayeredMainVisual from '../分层主视觉'
+import burstUrl from '../../头图/assets/爆炸 1.png'
+import CustomSubject, { isCustomSubject } from '../主体素材'
 
 export type IGeneratedComponent = {
   showSubtitle?: boolean
@@ -14,6 +11,7 @@ export type IGeneratedComponent = {
   headlineHighlightText?: string
   mainVisualImage?: string
   background?: string
+  burstColor?: string
   textColor?: string
   headlineHighlightColor?: string
   buttonGradientStart?: string
@@ -21,17 +19,12 @@ export type IGeneratedComponent = {
   buttonText?: string
 }
 
-const subjectImages: Record<string, string> = {
-  'subject-1': subject1,
-  'subject-2': subject2,
-  'subject-3': subject3,
-  'subject-4': subject4,
-}
+const CUSTOM_SUBJECTS = ['custom-1', 'custom-2', 'custom-3', 'custom-4']
 
 const subjectStyles: Record<string, React.CSSProperties> = {
-  'subject-2': {transform: 'translateY(-6px)'},
-  'subject-3': {transform: 'translateY(-6px)'},
-  'subject-4': {transform: 'translateY(-6px) scale(1.08)'},
+  'custom-1': {transform: 'translateY(16px) scale(1.08)'},
+  'custom-2': {transform: 'scale(1.06)'},
+  'custom-3': {transform: 'scale(1.04)'},
 }
 
 function useFitText(
@@ -84,8 +77,9 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
     campaignText = 'DOU+双节狂欢投',
     headlineText = '完成任务 抽赢好礼',
     headlineHighlightText = '抽赢',
-    mainVisualImage = 'subject-1',
+    mainVisualImage = 'custom-1',
     background = 'linear-gradient(90deg, #D39AFF 0%, #F7EBFF 73.03%)',
+    burstColor = '#FF62B8',
     textColor = '#240939',
     headlineHighlightColor = '#8D16E8',
     buttonGradientStart = '#FF180E',
@@ -94,11 +88,12 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   } = props
   const campaignRef = useFitText(campaignText, 22, 14, false)
   const headlineRef = useFitText(headlineText, 34, 20, false)
-  const buttonRef = useFitText(buttonText, 24, 16)
+  const buttonRef = useFitText(buttonText, showSubtitle ? 24 : 18, showSubtitle ? 16 : 13)
   const headlineParts = getHeadlineParts(headlineText, headlineHighlightText)
-  const subjectImage = subjectImages[mainVisualImage] || subject1
+  const effectiveSubject = CUSTOM_SUBJECTS.includes(mainVisualImage) ? mainVisualImage : 'custom-1'
   const themeStyle = {
     '--profile-banner-background': background,
+    '--profile-banner-burst-color': burstColor,
     '--profile-banner-text-color': textColor,
     '--profile-banner-highlight-color': headlineHighlightColor,
     '--profile-banner-button-start': buttonGradientStart,
@@ -106,7 +101,18 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   } as React.CSSProperties
 
   return (
-    <div className={styles.page} style={themeStyle}>
+    <div
+      className={`${styles.page} ${!showSubtitle ? styles.pageNoSubtitle : ''}`}
+      style={themeStyle}
+    >
+      <div
+        className={styles.gridBurst}
+        aria-hidden="true"
+        style={{
+          WebkitMaskImage: `url(${burstUrl})`,
+          maskImage: `url(${burstUrl})`,
+        }}
+      />
       <div className={styles.copy}>
         {showSubtitle ? (
           <div
@@ -119,7 +125,7 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
         ) : null}
         <div
           ref={headlineRef}
-          className={`${styles.headline} ${!showSubtitle ? styles.headlineWithoutSubtitle : ''}`}
+          className={styles.headline}
           data-react-edit-prop="headlineText"
         >
           {headlineParts.map((part, index) => (
@@ -132,20 +138,12 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
           ))}
         </div>
       </div>
-      {mainVisualImage === 'subject-5' ? (
-        <LayeredMainVisual
-          scheme={mainVisualImage}
-          className={styles.mainVisual}
-          style={{transform: 'translateY(21px) scale(1.1)'}}
-          animated={false}
-        />
-      ) : (
-        <img
-          src={subjectImage}
-          className={styles.mainVisual}
-          style={subjectStyles[mainVisualImage]}
-        />
-      )}
+      <CustomSubject
+        name={effectiveSubject}
+        className={styles.mainVisual}
+        style={subjectStyles[effectiveSubject]}
+        animated={false}
+      />
       <div className={styles.actionButton}>
         <div
           ref={buttonRef}

@@ -2,7 +2,29 @@
 import React, {useLayoutEffect, useRef} from 'react'
 import styles from './index.module.scss'
 import image6 from './assets/image_6.png'
+import originalIp from './assets/image_1.png'
 import LayeredMainVisual from '../分层主视觉'
+import { CUSTOM_SUBJECT_IMAGES, isCustomSubject } from '../主体素材'
+
+const SUBJECT_OPTIONS = [
+  'original',
+  'subject-1',
+  'subject-2',
+  'subject-3',
+  'subject-4',
+  'subject-5',
+  'custom-1',
+  'custom-2',
+  'custom-3',
+  'custom-4',
+]
+
+const DOU_SUBJECT_STYLES: Record<string, React.CSSProperties> = {
+  'subject-2': {'--subject-shift-y': '-14px', '--subject-base-scale': '0.92'} as React.CSSProperties,
+  'subject-3': {'--subject-shift-y': '-26px', '--subject-base-scale': '0.8'} as React.CSSProperties,
+  'subject-4': {'--subject-shift-y': '-14px', '--subject-base-scale': '0.92'} as React.CSSProperties,
+  'subject-5': {'--subject-base-scale': '0.92'} as React.CSSProperties,
+}
 
 export type IGeneratedComponent = {
   campaignText?: string
@@ -126,7 +148,7 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
     showCampaignTag = true,
     headlineText = '投一单DOU+ 抽千元流量',
     headlineHighlightText = 'DOU+',
-    mainVisualImage = 'subject-1',
+    mainVisualImage = 'custom-1',
     background = 'linear-gradient(165deg, #FF88C1 0%, #FFC1D5 20%, #FFF1F4 100%)',
     campaignBackgroundColor = '#B64CFF',
     headlineTextColor = '#240939',
@@ -140,6 +162,11 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
   const buttonTextRef = useFitText(buttonText, 40, 20)
   const headlineLines = getHeadlineLines(headlineText)
   const headlineLineParts = getHeadlineLineParts(headlineLines, headlineHighlightText)
+  const effectiveSubject = SUBJECT_OPTIONS.includes(mainVisualImage) ? mainVisualImage : 'custom-1'
+  const subjectClassName = [
+    styles.mainVisual,
+    effectiveSubject === 'custom-1' ? styles.mainVisualCoin : '',
+  ].filter(Boolean).join(' ')
   const themeStyle = {
     '--retention-popup-background': background,
     '--retention-popup-campaign-color': campaignBackgroundColor,
@@ -150,11 +177,23 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
 
   return (
     <div className={styles.page} style={themeStyle}>
-      <LayeredMainVisual
-        scheme={mainVisualImage}
-        className={styles.mainVisual}
-        style={mainVisualImage === 'subject-5' ? {transform: 'translateY(6px)'} : undefined}
-      />
+      {effectiveSubject === 'original' ? (
+        <img src={originalIp} className={subjectClassName} alt="" draggable={false} />
+      ) : isCustomSubject(effectiveSubject) ? (
+        <img
+          src={CUSTOM_SUBJECT_IMAGES[effectiveSubject]}
+          className={subjectClassName}
+          alt=""
+          draggable={false}
+        />
+      ) : (
+        <LayeredMainVisual
+          scheme={effectiveSubject}
+          className={subjectClassName}
+          style={DOU_SUBJECT_STYLES[effectiveSubject]}
+          animated={false}
+        />
+      )}
       <div className={styles.container}>
         <div className={[styles.campaignBadge, !showCampaignTag && styles.campaignBadgeHidden].filter(Boolean).join(' ')}>
           <div

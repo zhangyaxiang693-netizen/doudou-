@@ -16,13 +16,43 @@
 }
 
 .mainVisual {
-  width: 309.35px;
-  height: 244.6px;
+  width: 340px;
+  height: 269px;
   position: absolute;
   z-index: 0;
-  top: 9px;
-  left: 119px;
-  object-fit: fill;
+  top: -3px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  object-fit: contain;
+  object-position: center;
+  transform-origin: center;
+  transform: translateY(var(--subject-shift-y, 0px)) scale(var(--subject-base-scale, 1));
+  animation: subjectPulse 1.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* 金币好券：往下移一点 */
+.mainVisualCoin {
+  top: 7px;
+}
+
+@keyframes subjectPulse {
+  0%,
+  100% {
+    transform: translateY(var(--subject-shift-y, 0px)) scale(var(--subject-base-scale, 1))
+      scale(0.96);
+  }
+  50% {
+    transform: translateY(var(--subject-shift-y, 0px)) scale(var(--subject-base-scale, 1))
+      scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mainVisual {
+    animation: none;
+  }
 }
 
 .container {

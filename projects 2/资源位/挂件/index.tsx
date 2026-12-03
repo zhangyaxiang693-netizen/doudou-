@@ -2,6 +2,7 @@
 import React from 'react'
 import styles from './index.module.scss'
 import LayeredMainVisual from '../分层主视觉'
+import CustomSubject, { CUSTOM_SUBJECT_IMAGES, isCustomSubject } from '../主体素材'
 
 export type IGeneratedComponent = {
   buttonText?: string
@@ -50,15 +51,22 @@ export default function GeneratedComponent(props: IGeneratedComponent) {
 
   return (
     <div className={styles.page}>
-      <LayeredMainVisual
-        scheme={mainVisualImage}
-        className={[
-          styles.image,
-          mainVisualImage === 'subject-5' ? styles.subject5Image : '',
-        ].filter(Boolean).join(' ')}
-        style={subjectStyles[mainVisualImage]}
-        layerImageStyles={subjectLayerImageStyles[mainVisualImage]}
-      />
+      {isCustomSubject(mainVisualImage) ? (
+        <CustomSubject
+          name={mainVisualImage}
+          className={styles.image}
+        />
+      ) : (
+        <LayeredMainVisual
+          scheme={mainVisualImage}
+          className={[
+            styles.image,
+            mainVisualImage === 'subject-5' ? styles.subject5Image : '',
+          ].filter(Boolean).join(' ')}
+          style={subjectStyles[mainVisualImage]}
+          layerImageStyles={subjectLayerImageStyles[mainVisualImage]}
+        />
+      )}
       <div className={styles.wrap} data-gif-button-pulse>
         <div
           className={styles.container}

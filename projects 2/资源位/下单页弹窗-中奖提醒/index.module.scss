@@ -1,0 +1,127 @@
+.page {
+  width: 560px;
+  height: 740px;
+  overflow: hidden;
+  box-sizing: border-box;
+  position: relative;
+}
+.image {
+  width: 491px;
+  height: 403px;
+  position: absolute;
+  top: 128px;
+  left: 23px;
+  background-image: url("./assets/glow.png");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;}
+.wrap {
+  position: absolute;
+  top: 222px;
+  left: 23px;
+  width: 514px;
+  height: 495px;
+}
+.image1 {
+  width: 514px;
+  height: 115.93px;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+  background-image: url("./assets/ribbon.png");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  filter: hue-rotate(var(--checkout-hue, 0deg));}
+.image2 {
+  position: absolute;
+  top: 79px;
+  left: 19px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  width: 476px;
+  height: 416px;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("./assets/card.png");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    filter: hue-rotate(var(--checkout-hue, 0deg));
+  }
+}
+.container {
+  position: relative;
+  z-index: 1;
+  width: 260px;
+  height: 170px;
+  margin-top: 70px;
+  margin-left: 108px;
+  position: relative;
+}
+.text {
+  position: absolute;
+  top: 75px;
+  left: 0px;
+  width: 260px;
+  font-family: "MFBenHeiNoncommercial";
+  font-size: 65px;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--checkout-text-color);
+  line-height: 94.16px;
+  font-weight: 400;
+}
+.text1 {
+  position: absolute;
+  top: 0px;
+  left: 0px;
+  width: 260px;
+  font-family: "MFBenHeiNoncommercial";
+  font-size: 65px;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--checkout-text-color);
+  line-height: 94.16px;
+  font-weight: 400;
+}
+.headlineHighlight {
+  color: var(--checkout-accent-color);
+}
+.image3 {
+  width: 320px;
+  height: 110px;
+  margin-top: 29px;
+  margin-left: 78px;
+  border-radius: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    90deg,
+    var(--checkout-button-start) 0%,
+    var(--checkout-button-end) 100%
+  );
+}
+.buttonText {
+  max-width: 260px;
+  font-family: "MFBenHeiNoncommercial";
+  font-size: 42px;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+  color: #ffffff;
+}
+.image4 {
+  width: 349px;
+  height: 227px;
+  position: absolute;
+  top: 60px;
+  left: 111px;
+  pointer-events: none;
+}
