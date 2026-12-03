@@ -1,3 +1,5 @@
+import { DEFAULT_S_HEADER_CAMPAIGN_ID, inferSHeaderCampaignId } from "../s-header-campaigns.js";
+
 export const SNAPSHOT_SCHEMA_VERSION = 3;
 
 const EDITOR_FIELDS = [
@@ -27,6 +29,7 @@ const EDITOR_FIELDS = [
   "pageTemplateChildStates",
   "guidedPageThemeId",
   "guidedHeaderLevelId",
+  "guidedSHeaderCampaignId",
   "guidedHeaderLevelDrafts",
   "guidedHeaderDefaultPageSnapshots",
   "guidedLotteryPrizeOverrides",
@@ -97,8 +100,9 @@ const EDITOR_DEFAULTS = {
   pageTemplateChildStates: {},
   guidedPageThemeId: "pink",
   guidedHeaderLevelId: "default",
+  guidedSHeaderCampaignId: DEFAULT_S_HEADER_CAMPAIGN_ID,
   guidedHeaderLevelDrafts: {
-    s: { mainTitle: "任务通关赢X元流量", highlightText: "X元流量", subtitle: "为爱加投", dateText: "" },
+    s: { mainTitle: "任务通关赢X元流量", highlightText: "X元流量" },
   },
   guidedHeaderDefaultPageSnapshots: [],
   guidedLotteryPrizeOverrides: null,
@@ -317,6 +321,7 @@ export function migrateProjectSnapshot(snapshot) {
     throw new Error(`暂不支持快照版本 ${migrated.schemaVersion}`);
   }
   migrated = migrateV1(migrated);
+  migrated.editor.guidedSHeaderCampaignId ||= inferSHeaderCampaignId(migrated.editor.pages);
 
   if (!validateProjectSnapshot(migrated)) {
     throw new Error("项目快照格式无效");

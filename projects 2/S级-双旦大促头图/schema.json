@@ -1,0 +1,34 @@
+{
+  "id": "S级-双旦大促头图",
+  "name": "S级-双旦大促头图",
+  "title": "双旦大促",
+  "type": "atom",
+  "category": "原子组件",
+  "description": "双旦大促 S 级头图，使用粉色套系与双旦雪橇主视觉。",
+  "reactComponent": "S级-双旦大促头图",
+  "heightMode": "auto",
+  "dimensions": { "width": 750, "height": 800 },
+  "blueprint": {
+    "autoExposeProps": true,
+    "matchKeywords": ["双旦大促", "双旦头图", "S级-双旦大促头图", "头图", "活动头图"],
+    "textProps": ["mainTitle", "highlightText", "subtitle", "dateText"]
+  },
+  "props": [
+    {
+      "key": "mainTitle", "name": "mainTitle", "label": "主标题", "type": "string",
+      "default": "宠粉派对 抢万份豪礼", "description": "头图主标题文案。"
+    },
+    {
+      "key": "highlightText", "name": "highlightText", "label": "高亮文案", "type": "string",
+      "default": "万份豪礼", "description": "主标题中需要高亮的文案。"
+    },
+    {
+      "key": "subtitle", "name": "subtitle", "label": "顶部文案", "type": "string",
+      "default": "双旦大促", "description": "主标题上方的居中文案。"
+    },
+    {
+      "key": "dateText", "name": "dateText", "label": "副标题胶囊", "type": "string",
+      "default": "12月22日-1月3日", "description": "主标题下方的胶囊文案，可填写活动时间或副标题；清空时隐藏胶囊。"
+    }
+  ]
+}

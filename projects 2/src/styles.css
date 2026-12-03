@@ -8534,7 +8534,7 @@ button:hover {
 
 .guided-export-header-image {
   width: 750px;
-  height: var(--guided-header-export-height, 400px);
+  height: var(--guided-header-export-height, auto);
   overflow: hidden;
 }
 
@@ -12340,6 +12340,26 @@ button:hover {
   border: 1px solid #eaecf0;
   border-radius: 12px;
   background: #f9fafb;
+}
+
+.prd-s-header-campaign {
+  display: grid;
+  gap: 6px;
+  width: 168px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.prd-s-header-campaign select {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  background: #fff;
+  color: #101828;
+  font: inherit;
+  font-size: 13px;
 }
 
 .prd-module-state-switch.is-multi {

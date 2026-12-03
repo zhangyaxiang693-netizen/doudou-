@@ -57,6 +57,7 @@ import TitleDrawCount from "../标题+抽奖次数";
 import NoActivityNotice from "../无活动提示";
 import HeaderImage from "../头图";
 import MidAutumnSHeader from "../S级-中秋头图";
+import DoubleFestivalSHeader from "../S级-双旦大促头图";
 import ResourcePopup1 from "../资源位/资源弹窗1";
 import ResourcePopup2 from "../资源位/资源弹窗2";
 import ProfileCenterBanner from "../资源位/个人中心banner";
@@ -216,6 +217,7 @@ const componentMap = {
   "无活动提示": NoActivityNotice,
   "头图": HeaderImage,
   "S级-中秋头图": MidAutumnSHeader,
+  "S级-双旦大促头图": DoubleFestivalSHeader,
   "详情页弹窗": ResourcePopup1,
   "挽留页弹窗": ResourcePopup2,
   "资源弹窗1": ResourcePopup1,

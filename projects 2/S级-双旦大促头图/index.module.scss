@@ -1,0 +1,98 @@
+.page {
+  position: relative;
+  width: 750px;
+  min-height: 800px;
+  padding: 100px 0 6px;
+  box-sizing: border-box;
+}
+
+.heading {
+  position: relative;
+  z-index: 1;
+  width: 750px;
+}
+
+.title {
+  position: relative;
+  width: 686px;
+  margin: 14px auto 0;
+  color: #fff;
+  font-family: "MFBenHeiNoncommercial";
+  font-size: var(--s-header-title-font-size, 65px);
+  font-weight: 400;
+  line-height: 90px;
+  text-align: center;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-style: normal;
+}
+
+.highlight {
+  color: #fffb73;
+}
+
+.number {
+  font-family: "Douyin Number ABC", "MFBenHeiNoncommercial";
+  font-size: var(--s-header-title-number-font-size, 76px);
+  font-weight: 800;
+}
+
+.dateBar {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: fit-content;
+  max-width: 686px;
+  min-height: 48px;
+  margin: 0;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-family: "Source Han Sans CN";
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 40px;
+  box-sizing: border-box;
+}
+
+.subtitle {
+  position: relative;
+  top: 8px;
+  width: 686px;
+  margin: 0 auto;
+  color: #fff;
+  font-family: "Source Han Sans CN";
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 44px;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  padding: 4px 22px;
+  overflow-wrap: anywhere;
+}
+
+.visualFrame {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  width: 750px;
+  margin-top: -29px;
+  overflow: hidden;
+}
+
+.visual {
+  display: block;
+  position: relative;
+  width: 800px;
+  height: auto;
+  flex: none;
+  margin: 0;
+  object-fit: contain;
+  transform: translateX(12px);
+}

@@ -48,10 +48,20 @@ import {
   isDailyHeaderDateOverflow,
 } from "./daily-header-title-layout.js";
 import {
+  getFittingSHeaderTitleInsertion,
+  isSHeaderTitleOverflow,
+} from "./s-header-title-layout.js";
+import {
   buildConsumptionReturnRowsFromSheets,
   getConsumptionReturnFeishuValues,
 } from "./resource-feishu-import.js";
 import { TASK_TAG_OPTIONS, normalizeTaskTag } from "./task-tags.js";
+import {
+  S_HEADER_CAMPAIGNS,
+  DEFAULT_S_HEADER_CAMPAIGN_ID,
+  getSHeaderCampaign,
+  isSHeaderNode,
+} from "./s-header-campaigns.js";
 import {
   getTrafficCouponAmountFromText,
   getTrafficCouponPrizeType,
@@ -72,7 +82,7 @@ const GUIDED_FALLBACK_HOT_PAGE_HEIGHT = 1502;
 const GUIDED_FALLBACK_CASE_BOTTOM_SPACE = 154;
 const GUIDED_FALLBACK_CASE_PAGE_HEIGHT = 1759;
 const GUIDED_S_LEVEL_BACKGROUND = "#E2DCFF";
-const GUIDED_S_LEVEL_ENABLED = false;
+const GUIDED_S_LEVEL_ENABLED = true;
 const GUIDED_S_LEVEL_DISABLED_REASON = "只有在大促期间才能使用";
 const RESOURCE_S_LEVEL_ENABLED = false;
 const RESOURCE_S_LEVEL_DISABLED_REASON = "大促期间才会开启";
@@ -139,8 +149,7 @@ function getDailyHeaderBlueprintFieldKey(input) {
     parsePageTemplateVariableRowKey(rowKey);
   if (
     !parsed ||
-    !["text", "dateText"].includes(parsed.compoundKey) ||
-    state.guidedHeaderLevelId === "s"
+    !["text", "dateText", "mainTitle"].includes(parsed.compoundKey)
   ) {
     return "";
   }
@@ -149,9 +158,12 @@ function getDailyHeaderBlueprintFieldKey(input) {
   const pageTemplate = [...pageTemplates, ...customPageTemplates].find(
     (item) => item.id === templateId,
   ) || getActivePrdPageTemplate();
-  return getPageTemplateRawNodeSchemaId(pageTemplate?.nodes?.[parsed.moduleIndex]) === "头图"
-    ? parsed.compoundKey
-    : "";
+  if (getPageTemplateRawNodeSchemaId(pageTemplate?.nodes?.[parsed.moduleIndex]) !== "头图") return "";
+  if (state.guidedHeaderLevelId === "s") {
+    return getGuidedSHeaderCampaign().id === "double-festival" && parsed.compoundKey === "mainTitle"
+      ? "mainTitle" : "";
+  }
+  return ["text", "dateText"].includes(parsed.compoundKey) ? parsed.compoundKey : "";
 }
 
 function getDailyHeaderTitleTarget(source) {
@@ -162,15 +174,32 @@ function getDailyHeaderTitleTarget(source) {
     return blueprintInput;
   }
   const editable = source?.closest?.(
-    '[data-edit-prop="text"], [data-edit-prop="dateText"]',
+    '[data-edit-prop="text"], [data-edit-prop="dateText"], [data-edit-prop="mainTitle"], [data-variant-prop="mainTitle"], [data-node-prop-input="mainTitle"], [data-guided-lineage-inline$="|mainTitle"], [data-guided-lineage-value$="|mainTitle"]',
   );
+  if (!editable) return null;
   const nodeId = editable?.closest("[data-node-id]")?.dataset.nodeId;
-  const found = nodeId ? findNode(state.pages.flatMap((page) => page.nodes || []), nodeId) : null;
-  return found?.node?.schemaId === "头图" ? editable : null;
+  const found = nodeId ? findNode(state.pages.flatMap((page) => page.nodes || []), nodeId) : getSelectedNodeInfo();
+  const key = editable.dataset.editProp || editable.dataset.variantProp || editable.dataset.nodePropInput ||
+    editable.dataset.guidedLineageInline?.split("|")[1] || editable.dataset.guidedLineageValue?.split("|")[1];
+  return (
+    (found?.node?.schemaId === "头图" && ["text", "dateText"].includes(key)) ||
+    (found?.node?.schemaId === "S级-双旦大促头图" && key === "mainTitle")
+  ) ? editable : null;
 }
 
 function getDailyHeaderFieldRule(target) {
-  const key = target?.dataset?.editProp || getDailyHeaderBlueprintFieldKey(target);
+  if (!target) return null;
+  const key = target.dataset.editProp || target.dataset.variantProp || target.dataset.nodePropInput ||
+    target.dataset.guidedLineageInline?.split("|")[1] || target.dataset.guidedLineageValue?.split("|")[1] ||
+    getDailyHeaderBlueprintFieldKey(target);
+  if (key === "mainTitle") {
+    return {
+      key,
+      isOverflow: isSHeaderTitleOverflow,
+      getFittingInsertion: getFittingSHeaderTitleInsertion,
+      notice: "主标题仅支持一行，已达输入上限",
+    };
+  }
   if (key === "dateText") {
     return {
       key,
@@ -251,9 +280,8 @@ function getPersistedDailyHeaderTitleValue(target) {
     return state.prdTableRows?.find((row) => row.key === rowKey)?.value ?? "";
   }
   const nodeId = target.closest?.("[data-node-id]")?.dataset.nodeId;
-  return nodeId
-    ? findNode(state.nodes, nodeId)?.node?.props?.[rule?.key || "text"] ?? ""
-    : "";
+  const found = nodeId ? findNode(state.nodes, nodeId) : getSelectedNodeInfo();
+  return found?.node?.props?.[rule?.key || "text"] ?? "";
 }
 
 function constrainDailyHeaderTitleInput(source) {
@@ -479,6 +507,7 @@ const COMPONENT_DISPLAY_NAME_BY_ID = {
   置底按钮: "底部行动按钮",
   账户优惠券提示: "账户优惠券提醒",
   "S级-中秋头图": "S级-中秋头图",
+  "S级-双旦大促头图": "双旦大促",
 };
 
 function getGlobalComponentDisplayName(schemaId, fallback = "") {
@@ -4875,12 +4904,11 @@ const state = {
   blueprintReturningFromPreview: false,
   guidedPageThemeId: "pink",
   guidedHeaderLevelId: "default",
+  guidedSHeaderCampaignId: DEFAULT_S_HEADER_CAMPAIGN_ID,
   guidedHeaderLevelDrafts: {
     s: {
       mainTitle: "任务通关赢X元流量",
       highlightText: "X元流量",
-      subtitle: "为爱加投",
-      dateText: "",
     },
   },
   guidedHeaderDefaultPageSnapshots: [],
@@ -5070,6 +5098,16 @@ const guidedPageThemePresets = [
     filter: "none",
   },
   {
+    id: "s-double-festival",
+    name: "S级-双旦大促",
+    background: "linear-gradient(180deg, #F9225D 96px, #FFD8E0 650px)",
+    solidBackground: "#FFD8E0",
+    primary: "#F9225D",
+    secondary: "#FFD8E0",
+    variantThemeId: "sky",
+    filter: "none",
+  },
+  {
     id: "s-mid-autumn",
     name: "S级-中秋",
     background: GUIDED_S_LEVEL_BACKGROUND,
@@ -5099,6 +5137,7 @@ const DISABLED_GUIDED_THEME_IDS = new Set([
   "node-mid-autumn",
   "node-double-11",
   "s-mid-autumn",
+  "s-double-festival",
 ]);
 
 function getThemeColorInputValue(value, fallback = "#ffffff") {
@@ -5273,6 +5312,7 @@ function findAtomSchema(schemaId) {
 const moduleKindMap = {
   头图: "hero",
   "S级-中秋头图": "hero",
+  "S级-双旦大促头图": "hero",
 };
 
 const moduleKindLabels = {
@@ -10724,6 +10764,9 @@ function applyDirectThemePropsToAtomNode(node, themeId) {
   const isDetailPopup = node.schemaId === "详情页弹窗";
   const isTwoColorPopup = isRetentionPopup || isDetailPopup;
   const theme = guidedPageThemePresets.find((item) => item.id === themeId) || guidedPageThemePresets[0];
+  if (node.schemaId === "置底按钮" && themeId === "s-double-festival") {
+    node.props.backgroundGradientColor = theme.solidBackground;
+  }
   const adjustedGradientEnd = getThemeAdjustedGradientEnd(theme);
   if (
     node.schemaId === "下单页弹窗" &&
@@ -11708,7 +11751,7 @@ function renderAdminComponentVerifier() {
             <header>
               <div>
                 <strong>导出切图样子</strong>
-                <span>${isHeaderAtomExport ? `${exportWidth} x ${GUIDED_HEADER_IMAGE_EXPORT_HEIGHT}px，带页面背景` : `${isAutoHeight ? `${exportWidth}px 宽，底部留白 ${exportBottomSpace}px` : `${exportWidth} x ${exportHeight}px`}，透明背景`}</span>
+                <span>${isHeaderAtomExport ? `${exportWidth}px 宽${isAutoHeight ? "，高度随内容调整" : ` x ${height}px`}，带页面背景` : `${isAutoHeight ? `${exportWidth}px 宽，底部留白 ${exportBottomSpace}px` : `${exportWidth} x ${exportHeight}px`}，透明背景`}</span>
               </div>
               <button type="button" data-admin-export-cut>下载 PNG</button>
             </header>
@@ -11716,7 +11759,7 @@ function renderAdminComponentVerifier() {
               <div
                 class="admin-export-capture"
                 data-admin-export-cut-capture
-                style="width:${exportWidth}px;${isHeaderAtomExport ? `height:${GUIDED_HEADER_IMAGE_EXPORT_HEIGHT}px;` : isAutoHeight ? "height:auto;" : `height:${exportHeight}px`};padding-bottom:${isHeaderAtomExport ? 0 : exportBottomSpace}px;box-sizing:border-box;"
+                style="width:${exportWidth}px;${isAutoHeight ? "height:auto;" : `height:${exportHeight}px;`}padding-bottom:${isHeaderAtomExport ? 0 : exportBottomSpace}px;box-sizing:border-box;"
                 >${exportPreview}</div>
             </div>
           </section>
@@ -12128,12 +12171,11 @@ function startPrdParsing() {
   state.prdTemplateAddModal = null;
   state.prdTemplateAddAfterIndex = null;
   state.guidedHeaderLevelId = "default";
+  state.guidedSHeaderCampaignId = DEFAULT_S_HEADER_CAMPAIGN_ID;
   state.guidedHeaderLevelDrafts = {
     s: {
       mainTitle: "任务通关赢X元流量",
       highlightText: "X元流量",
-      subtitle: "为爱加投",
-      dateText: "",
     },
   };
   state.guidedHeaderDefaultPageSnapshots = [];
@@ -12741,11 +12783,11 @@ function getPageTemplateSourceFieldForPath(sourceNode, path) {
     (item) => item.id === templateId,
   );
   if (!pageTemplate) return null;
-  const fields = sourceNode?.schemaId === "S级-中秋头图"
+  const fields = isSHeaderNode(sourceNode)
     ? getPageTemplateSHeaderVariableFields({
         templateId,
         moduleIndex,
-        moduleName: getGlobalComponentDisplayName("S级-中秋头图", "头图"),
+        moduleName: getGlobalComponentDisplayName(sourceNode.schemaId, "头图"),
         sourceModuleSchemaId: "头图",
       })
     : getPageTemplateVariableFields(pageTemplate);
@@ -12973,7 +13015,7 @@ function syncGuidedInlineEditToSource(found, variantId, path, value) {
       sourceNode.sourceResourceSlotId, variantId || sourceNode.activeLineageVariantId,
       sourcePath, value);
   }
-  if (sourceNode.schemaId === "S级-中秋头图") {
+  if (isSHeaderNode(sourceNode)) {
     if (syncPageTemplateInlineEditToRows(sourceNode, variantId, sourcePath, value)) {
       if (!variantId || variantId === "base") {
         getGuidedSHeaderDraft()[sourcePath] = String(value || "");
@@ -13184,19 +13226,21 @@ function getPageTemplateVariableFields(pageTemplate, targetModuleIndex = null) {
 }
 
 function getPageTemplateSHeaderVariableFields(group) {
-  const schema = findAtomSchema("S级-中秋头图");
+  const campaign = getGuidedSHeaderCampaign();
+  const schemaId = campaign.schemaId;
+  const schema = findAtomSchema(schemaId);
   const draft = getGuidedSHeaderDraft();
   const specs = [
-    ["mainTitle", "主标题", draft.mainTitle || "任务通关赢X元流量"],
+    ["mainTitle", "主标题", draft.mainTitle ?? "任务通关赢X元流量"],
     ["highlightText", "高亮文案", draft.highlightText ?? "X元流量"],
-    ["subtitle", "副标题", draft.subtitle || "为爱加投"],
-    ["dateText", "日期文案", draft.dateText || "6月10日-6月21日"],
+    ["subtitle", campaign.id === "double-festival" ? "顶部文案" : "副标题", draft.subtitle ?? campaign.defaultSubtitle ?? "为爱加投"],
+    ["dateText", campaign.id === "double-festival" ? "副标题胶囊" : "日期文案", draft.dateText ?? ""],
   ];
   return specs.map(([key, label, defaultValue]) => {
     const field = {
       templateId: group.templateId,
       moduleIndex: Number(group.moduleIndex),
-      moduleSchemaId: "S级-中秋头图",
+      moduleSchemaId: schemaId,
       sourceModuleSchemaId: group.sourceModuleSchemaId,
       moduleName: group.moduleName,
       childName: group.moduleName,
@@ -13316,7 +13360,7 @@ function getPageTemplateVariableGroups(pageTemplate, targetModuleIndex = null) {
       sourceGroup.isHeaderModule && state.guidedHeaderLevelId === "s"
         ? {
             ...sourceGroup,
-            moduleSchemaId: "S级-中秋头图",
+            moduleSchemaId: getGuidedSHeaderCampaign().schemaId,
             fields: getPageTemplateSHeaderVariableFields(sourceGroup),
           }
         : sourceGroup;
@@ -13552,6 +13596,16 @@ function renderPageTemplateHeaderLevelSwitch(group) {
         title="${escapeAttr(GUIDED_S_LEVEL_DISABLED_REASON)}"
       >S级</button>
     </div>
+    ${activeLevelId === "s" ? `
+      <label class="prd-s-header-campaign">
+        <span>S级活动</span>
+        <select aria-label="S级活动" data-prd-s-header-campaign>
+          ${S_HEADER_CAMPAIGNS.map((campaign) => `
+            <option value="${escapeAttr(campaign.id)}" ${campaign.id === getGuidedSHeaderCampaign().id ? "selected" : ""}>${escapeHtml(campaign.name)}</option>
+          `).join("")}
+        </select>
+      </label>
+    ` : ""}
   `;
 }
 
@@ -13809,7 +13863,7 @@ function renderPageTemplateModulePreview(group) {
     const scaledHeight = Math.max(72, Math.ceil(previewHeight * previewScale));
     const background =
       group?.isHeaderModule && state.guidedHeaderLevelId === "s"
-        ? GUIDED_S_LEVEL_BACKGROUND
+        ? getGuidedSHeaderTheme().background
         : pageTemplate?.canvasBackground ||
           pageTemplate?.background ||
           "#ffffff";
@@ -17297,7 +17351,15 @@ function syncFallbackHeaderMainVisual(mainVisualImage, mainVisualOffsetY = 0, ma
 }
 
 function getGuidedHeaderLevelId(node) {
-  return node?.schemaId === "S级-中秋头图" ? "s" : "default";
+  return isSHeaderNode(node) ? "s" : "default";
+}
+
+function getGuidedSHeaderCampaign() {
+  return getSHeaderCampaign(state.guidedSHeaderCampaignId);
+}
+
+function getGuidedSHeaderTheme() {
+  return getGuidedThemePreset(getGuidedSHeaderCampaign().themeId);
 }
 
 function getGuidedSHeaderDraft() {
@@ -17305,8 +17367,8 @@ function getGuidedSHeaderDraft() {
   state.guidedHeaderLevelDrafts.s = {
     mainTitle: "任务通关赢X元流量",
     highlightText: "X元流量",
-    subtitle: "为爱加投",
-    dateText: "",
+    subtitle: getGuidedSHeaderCampaign().defaultSubtitle ?? "为爱加投",
+    dateText: getGuidedSHeaderCampaign().defaultDateText ?? "",
     ...(state.guidedHeaderLevelDrafts.s || {}),
   };
   return state.guidedHeaderLevelDrafts.s;
@@ -17317,7 +17379,7 @@ function setGuidedSHeaderDraftValue(key, value) {
   getGuidedSHeaderDraft()[key] = String(value || "");
   state.pages.forEach((page) => {
     const headerNode = getPageHeaderNode(page);
-    if (headerNode?.schemaId === "S级-中秋头图") {
+    if (isSHeaderNode(headerNode)) {
       headerNode.props = {
         ...(headerNode.props || {}),
         [key]: String(value || ""),
@@ -17345,11 +17407,21 @@ function syncGuidedSHeaderRowsFromDefaultHeader() {
       parsePageTemplateVariableRowKey(row.key);
     if (
       !parsed ||
-      Number(parsed.moduleIndex) !== Number(headerGroup.moduleIndex) ||
-      parsed.compoundKey !== "text"
+      Number(parsed.moduleIndex) !== Number(headerGroup.moduleIndex)
     ) {
       return;
     }
+    if (parsed.compoundKey === "dateText") {
+      if (
+        getGuidedSHeaderCampaign().id === "double-festival" &&
+        row.value === defaultProps("头图").dateText
+      ) {
+        row.value = getGuidedSHeaderDraft().dateText;
+        synced = true;
+      }
+      return;
+    }
+    if (parsed.compoundKey !== "text") return;
     const targetKey = parsed.versionName
       ? [
           PAGE_TEMPLATE_VARIABLE_VERSION_ROW_PREFIX,
@@ -17385,7 +17457,7 @@ function syncGuidedSHeaderTableRow(rowKey, value) {
   state.pages.forEach((page) => {
     const headerNode = getPageHeaderNode(page);
     if (
-      headerNode?.schemaId !== "S级-中秋头图" ||
+      !isSHeaderNode(headerNode) ||
       Number(headerNode.sourcePageTemplateNodeIndex) !== Number(parsed.moduleIndex)
     ) {
       return;
@@ -17430,7 +17502,9 @@ function syncGuidedSHeaderInputValue(input, value) {
     主标题: "mainTitle",
     高亮文案: "highlightText",
     副标题: "subtitle",
+    顶部文案: "subtitle",
     日期文案: "dateText",
+    副标题胶囊: "dateText",
   };
   const key = keyByLabel[input.getAttribute("aria-label") || ""];
   if (!key) return false;
@@ -17463,7 +17537,7 @@ function forEachGeneratedSHeaderForVersionModule(moduleKey, callback) {
   state.pages.forEach((page) => {
     const headerNode = getPageHeaderNode(page);
     if (
-      headerNode?.schemaId === "S级-中秋头图" &&
+      isSHeaderNode(headerNode) &&
       headerNode.sourcePageTemplateId === parsed.templateId &&
       Number(headerNode.sourcePageTemplateNodeIndex) === parsed.moduleIndex
     ) {
@@ -17502,7 +17576,7 @@ function syncGuidedSHeaderVersionDeleted(moduleKey, versionId) {
 }
 
 function syncGuidedHeaderLevelDraftFromNode(node) {
-  if (node?.schemaId !== "S级-中秋头图") return;
+  if (!isSHeaderNode(node)) return;
   const draft = getGuidedSHeaderDraft();
   ["mainTitle", "highlightText", "subtitle", "dateText"].forEach((key) => {
     if (node.props?.[key] !== undefined) draft[key] = String(node.props[key] || "");
@@ -17527,7 +17601,7 @@ function syncGuidedDefaultHeaderSnapshotsFromSHeaders() {
     const page = state.pages.find((item) => item.id === snapshot.pageId);
     const sourceHeader = getPageHeaderNode(page);
     const targetHeader = snapshot.header;
-    if (sourceHeader?.schemaId !== "S级-中秋头图" || !targetHeader) return;
+    if (!isSHeaderNode(sourceHeader) || !targetHeader) return;
 
     const syncTextProps = (sourceNode, targetNode) => {
       if (!sourceNode || !targetNode) return;
@@ -17569,11 +17643,11 @@ function restoreGuidedDefaultPageSnapshots() {
 }
 
 function getGuidedHeaderLevelOptions(sourceNode) {
-  const dateText = sourceNode?.props?.dateText || "6月10日-6月21日";
+  const dateText = sourceNode?.props?.dateText ?? "";
   const defaultTitle = sourceNode?.props?.text || sourceNode?.props?.mainTitle || "抽666元流量大奖";
-  const sTitle = sourceNode?.schemaId === "S级-中秋头图"
-    ? sourceNode?.props?.mainTitle || sourceNode?.props?.text
-    : sourceNode?.props?.text || sourceNode?.props?.mainTitle;
+  const sTitle = isSHeaderNode(sourceNode)
+    ? sourceNode?.props?.mainTitle ?? sourceNode?.props?.text
+    : sourceNode?.props?.text ?? sourceNode?.props?.mainTitle;
   return [
     {
       id: "default",
@@ -17585,36 +17659,48 @@ function getGuidedHeaderLevelOptions(sourceNode) {
         ...(sourceNode?.props?.mainVisualImage ? { mainVisualImage: sourceNode.props.mainVisualImage } : {}),
       }),
     },
-    {
+    ...S_HEADER_CAMPAIGNS.map((campaign) => ({
       id: "s",
-      name: "S级",
-      description: `切换为中秋 S 级头图，页面背景同步为 ${GUIDED_S_LEVEL_BACKGROUND}。`,
-      node: createAtomNode("S级-中秋头图", {
-        mainTitle: sTitle || "任务通关赢X元流量",
+      campaignId: campaign.id,
+      name: `S级 · ${campaign.name}`,
+      description: campaign.id === "double-festival"
+        ? "双旦雪橇主视觉，页面与其他模块同步使用粉色套系。"
+        : "中秋 S 级头图，保留原有紫色页面背景。",
+      node: createAtomNode(campaign.schemaId, {
+        mainTitle: sTitle ?? "任务通关赢X元流量",
         highlightText: sourceNode?.props?.highlightText ?? "X元流量",
-        subtitle: sourceNode?.props?.subtitle || "为爱加投",
-        dateText,
+        subtitle: sourceNode?.props?.subtitle ?? campaign.defaultSubtitle ?? "为爱加投",
+        dateText: campaign.id === "double-festival" &&
+          sourceNode?.schemaId === "头图" &&
+          dateText === defaultProps("头图").dateText
+            ? campaign.defaultDateText
+            : dateText,
       }),
-    },
+    })),
   ];
 }
 
 function createGuidedHeaderNodeForLevel(levelId, sourceNode = {}, options = {}) {
-  const nextSchemaId = levelId === "s" ? "S级-中秋头图" : "头图";
+  const nextSchemaId = levelId === "s" ? getGuidedSHeaderCampaign().schemaId : "头图";
   const sourceProps = sourceNode.props || {};
-  const sourceMainTitle = sourceNode.schemaId === "S级-中秋头图"
-    ? sourceProps.mainTitle || sourceProps.text
-    : sourceProps.text || sourceProps.mainTitle;
-  const dateText = sourceProps.dateText || "6月10日-6月21日";
+  const sourceMainTitle = isSHeaderNode(sourceNode)
+    ? sourceProps.mainTitle ?? sourceProps.text
+    : sourceProps.text ?? sourceProps.mainTitle;
+  const dateText = sourceProps.dateText ?? "";
   const sDraft = getGuidedSHeaderDraft();
-  const overrides = nextSchemaId === "S级-中秋头图"
+  const inheritsTemplateDate = getGuidedSHeaderCampaign().id === "double-festival" &&
+    sourceNode.schemaId === "头图" &&
+    sourceProps.dateText === defaultProps("头图").dateText;
+  const overrides = levelId === "s"
     ? {
-        mainTitle: sourceMainTitle ||
-          sDraft.mainTitle ||
+        mainTitle: sourceMainTitle ??
+          sDraft.mainTitle ??
           "任务通关赢X元流量",
         highlightText: sourceProps.highlightText ?? sDraft.highlightText ?? "X元流量",
-        subtitle: sourceProps.subtitle || sDraft.subtitle || "为爱加投",
-        dateText: sourceProps.dateText || sDraft.dateText || dateText,
+        subtitle: sourceProps.subtitle ?? sDraft.subtitle ?? "双旦大促",
+        dateText: inheritsTemplateDate
+          ? sDraft.dateText
+          : sourceProps.dateText ?? sDraft.dateText ?? dateText,
       }
     : {
         text: sourceProps.text || sourceProps.mainTitle || "抽666元流量大奖",
@@ -17718,11 +17804,12 @@ function applyGuidedHeaderLevel(levelId) {
   }
   if (!nextHeader) return false;
   if (normalizedLevelId === "s") {
+    const theme = getGuidedSHeaderTheme();
     state.pages.forEach((item) => {
-      item.canvasBackground = GUIDED_S_LEVEL_BACKGROUND;
-      item.colorThemeId = "s-mid-autumn";
+      item.canvasBackground = theme.background;
+      item.colorThemeId = theme.id;
       if (item !== page) replaceGuidedHeaderNodeOnPage(item, null, normalizedLevelId, nextHeader);
-      applyThemeBoundVariantsToNodes(item.nodes, "pink");
+      applyThemeBoundVariantsToNodes(item.nodes, theme.id);
     });
   } else if (currentLevelId === "s") {
     state.pages.forEach((item) => {
@@ -19958,7 +20045,7 @@ function renderGuidedPreview() {
           data-guided-open-theme
           ${isSLevelHeaderActive ? "disabled" : ""}
           aria-disabled="${isSLevelHeaderActive}"
-          title="${isSLevelHeaderActive ? "S级头图锁定橘色套系，不能切换页面配色" : "页面配色"}"
+          title="${isSLevelHeaderActive ? `S级头图使用${escapeAttr(getGuidedSHeaderCampaign().name)}配色` : "页面配色"}"
         >
           <span aria-hidden="true">◐</span>
           页面配色
@@ -20809,7 +20896,7 @@ function shouldRefreshGuidedReactEditable(node, propKey, event) {
     !event.isComposing &&
     (
       (node?.schemaId === "头图" && propKey === "text") ||
-      (node?.schemaId === "S级-中秋头图" && propKey === "mainTitle") ||
+      (isSHeaderNode(node) && propKey === "mainTitle") ||
       (node?.schemaId === "模块标题-正常" && propKey === "titleText")
     )
   );
@@ -22395,8 +22482,9 @@ function renderGuidedFloatingPanel(node, options = {}) {
               >
                 <button
                   type="button"
-                  class="guided-business-state-card ${activeLevelId === entry.id ? "active" : ""}"
+                  class="guided-business-state-card ${activeLevelId === entry.id && (entry.id !== "s" || getGuidedSHeaderCampaign().id === entry.campaignId) ? "active" : ""}"
                   data-guided-header-level="${escapeAttr(entry.id)}"
+                  ${entry.campaignId ? `data-guided-s-header-campaign="${escapeAttr(entry.campaignId)}"` : ""}
                   aria-label="切换为${escapeAttr(entry.name)}头图"
                   aria-disabled="${unavailable}"
                   title="${unavailable ? escapeAttr(GUIDED_S_LEVEL_DISABLED_REASON) : ""}"
@@ -23873,7 +23961,7 @@ function isStickyBottomButtonExportNode(node) {
 
 function isHeaderImageExportNode(node) {
   const schemaId = node?.schemaId || node?.id || node?.name || "";
-  return schemaId === "头图" || schemaId === "HeaderImage" || schemaId === "S级-中秋头图";
+  return schemaId === "头图" || schemaId === "HeaderImage" || isSHeaderNode({ schemaId });
 }
 
 function getGuidedCutExportBottomSpace(entry) {
@@ -23967,6 +24055,7 @@ function getExportEntryDimensions(entry) {
 function hasFixedGuidedExportHeight(entry) {
   const node = entry?.node || entry?.sourceNode || {};
   if (getGuidedCutExportRule(node)?.exportHeight) return true;
+  if (isSHeaderNode(node) && findAtomSchema(node.schemaId)?.heightMode === "auto") return false;
   return (
     entry?.exportKind === "page-background" ||
     entry?.exportKind === "fallback-page" ||
@@ -24685,10 +24774,11 @@ function renderHeaderImageExportContent(entry) {
   const theme = entry.pageTheme || getGuidedPageTheme(page);
   const background = getGuidedPageBackground(page, theme) || theme?.background || "#FFE0E9";
   const { height } = getExportEntryDimensions(entry);
+  const dynamicHeight = !hasFixedGuidedExportHeight(entry);
   return `
     <div
       class="guided-export-header-image"
-      style="height:${Number(height || GUIDED_HEADER_IMAGE_EXPORT_HEIGHT)}px;background:${escapeAttr(background)};background-position:top center;--guided-page-theme-filter:${escapeAttr(theme?.filter || "none")};"
+      style="height:${dynamicHeight ? "auto" : `${Number(height || GUIDED_HEADER_IMAGE_EXPORT_HEIGHT)}px`};background:${escapeAttr(background)};background-position:top center;--guided-page-theme-filter:${escapeAttr(theme?.filter || "none")};"
     >
       <div class="guided-export-themed-content">
         ${renderComponent(getExportEntryNode(entry), { editable: false })}
@@ -27194,6 +27284,9 @@ function bindEvents() {
     if (guidedHeaderLevel) {
       const levelId = guidedHeaderLevel.dataset.guidedHeaderLevel === "s" ? "s" : "default";
       if (levelId === "s" && !GUIDED_S_LEVEL_ENABLED) return;
+      if (guidedHeaderLevel.dataset.guidedSHeaderCampaign) {
+        state.guidedSHeaderCampaignId = getSHeaderCampaign(guidedHeaderLevel.dataset.guidedSHeaderCampaign).id;
+      }
       state.guidedHeaderLevelId = levelId;
       if (applyGuidedHeaderLevel(levelId)) {
         render();
@@ -29732,6 +29825,15 @@ function bindEvents() {
   });
 
   document.addEventListener("change", (event) => {
+    const sHeaderCampaignSelect = event.target.closest("[data-prd-s-header-campaign]");
+    if (sHeaderCampaignSelect) {
+      state.guidedSHeaderCampaignId = getSHeaderCampaign(sHeaderCampaignSelect.value).id;
+      applyGuidedHeaderLevel("s");
+      if (!refreshPageTemplateVariableGroupRow(sHeaderCampaignSelect.closest("[data-prd-template-module-row]"))) {
+        render();
+      }
+      return;
+    }
     const exportCheckbox = event.target.closest("[data-guided-export-select]");
     if (exportCheckbox) {
       const id = exportCheckbox.dataset.guidedExportSelect;
