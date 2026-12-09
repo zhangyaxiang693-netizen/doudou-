@@ -2,7 +2,7 @@
   position: relative;
   width: 750px;
   min-height: 800px;
-  padding: 100px 0 6px;
+  padding: 84px 0 6px;
   box-sizing: border-box;
 }
 
@@ -94,5 +94,6 @@
   flex: none;
   margin: 0;
   object-fit: contain;
-  transform: translateX(12px);
+  transform: translateX(12px) scaleY(1.0281);
+  transform-origin: top center;
 }
